@@ -24,7 +24,7 @@ try{Object.assign(db,JSON.parse(localStorage.getItem(key)));localStorage.setItem
 function persist(){try{localStorage.setItem(key,JSON.stringify(db));storageOK=true}catch{storageOK=false}}
 let page='Today',category='All',filter='7',noticeId,interval,anim,activity,run,queued=false,awake,sound,videoAccess=false
 function notice(t){$('#notice').textContent=t;clearTimeout(noticeId);noticeId=setTimeout(()=>$('#notice').textContent='',3700)}
-function halt(){clearInterval(interval);cancelAnimationFrame(anim);if(window.speechSynthesis?.speaking) speechSynthesis.cancel();awake?.release().catch(()=>{});awake=null}
+function halt(){clearInterval(interval);cancelAnimationFrame(anim);if(window.speechSynthesis) speechSynthesis.cancel();awake?.release().catch(()=>{});awake=null}
 function close(){if(run?.start)stopTimer();halt();box.close();box.innerHTML='';run=null;queued=false;render()}
 function modal(title,body,wide=false){
  halt();box.className=wide?'wide':''
@@ -94,10 +94,15 @@ function tick(){
  $('.track div').style.width=t/3+'%'
  $('#elapsed').textContent=lengthText(t)+' elapsed · '+(run.free?'Stopwatch':'5 min including breaks')
  if(run.step!==i||run.playing!==run.start||finished||t===1){
- if(run.step!==undefined&&run.step!==i)chime()
+ const changed=run.step!==i
+ if(run.step!==undefined&&changed)chime()
  run.step=i;run.playing=run.start
  $('#round').textContent=finished?'Complete':!run.start?'Paused':run.free?'Stopwatch':activity===0?'Round '+(1+Math.floor(i/2))+' of 5':'Move '+(i+1)+' of '+run.steps.length
  let [title,cue]=finished?['Great practice!','Cool down with an easy walk and water. Save your time below.']:run.free?['Your own pace','Try a favourite drill. Take breaks when you need them.']:step.slice(1)
+ if(changed&&activity===1&&db.sounds&&window.speechSynthesis&&run.start){
+ const voice=new SpeechSynthesisUtterance(title+'. '+cue)
+ voice.lang='en-CA';speechSynthesis.cancel();speechSynthesis.speak(voice)
+ }
  $('#move').innerHTML=`<h3>${title}</h3><p>${cue}</p>`
  $('#controls').innerHTML=(!finished?btn('toggle',icon(run.start?'pause':'play')+(run.start?'Pause':'Resume'),'primary'):'')+btn('finish','Save time',finished?'primary':'secondary',t?'':'disabled')+btn('reset','Reset','secondary')
  }
@@ -148,26 +153,46 @@ function showFrame(i,auto=false){
  }
 }
 const youtube=id=>!/^\d+$/.test(id)
+const available=id=>id!=='177725262'&&(!youtube(id)||db.yt)
 function drills(){
- const cats=['All','Favourites',...new Set(clips.map(c=>c[2]))]
+ const cats=['All','Watch now','Favourites',...new Set(clips.map(c=>c[2]))]
  return `<div class="section"><h2>Drill library</h2>${logBtn}</div>
  <p>Pick a skill. Try the short activity or watch a coach with a grown-up.</p>
  <div class="chips">${cats.map(c=>btn('cat:'+c,c,'chip '+(c===category?'active':''))).join('')}</div>
  ${category==='Dryland'||category==='SuperDeker'?`<div class="actions">${btn('train:'+(category==='Dryland'?1:0),icon('play')+' Start guided routine','primary')}</div><br>`:''}
- <div class="grid">${clips.map(([coach,id,cat,title,cue],i)=>category==='All'||category===cat||category==='Favourites'&&db.favourites.includes(id)?btn('clip:'+i,`<span class="label">${cat}${db.favourites.includes(id)?' ★':''}</span><strong>${title}</strong><span class="sub">${cue}</span><span class="watch">${icon('play')}${coach}${youtube(id)&&!db.yt?' · Parent guide':''}</span>`,'tile'):'').join('')||'<p>Tap the star inside a drill to save it here.</p>'}</div>`
+ <div class="grid">${clips.map(([coach,id,cat,title,cue],i)=>category==='All'||category==='Watch now'&&available(id)||category===cat||category==='Favourites'&&db.favourites.includes(id)?btn('clip:'+i,`<span class="label">${cat}${db.favourites.includes(id)?' ★':''}</span><strong>${title}</strong><span class="sub">${cue}</span><span class="watch">${icon('play')}${coach}${available(id)?' · Video':i<5?' · Puck demo':id==='177725262'?' · Playbook':' · Parent guide'}</span>`,'tile'):'').join('')||'<p>Tap the star inside a drill to save it here.</p>'}</div>`
+}
+function puckDemo(i){
+ const path=[
+ 'M60 108L150 57 262 119 347 51 262 119 150 57 60 108',
+ 'M65 119L158 18 272 118 382 18 272 118 158 18 65 119',
+ 'M156 88Q210 108 264 88Q210 108 156 88',
+ 'M80 93Q210 50 340 93Q210 50 80 93',
+ 'M210 90C93 -42 18 211 210 90C402 -31 327 222 210 90'
+ ][i]
+ const dots=i===0?[[60,108],[150,57],[262,119],[347,51]]:i===4?[[132,86],[288,86]]:[]
+ const desc=['Trace the lights slowly. Stop the puck before changing direction.','Aim at the band. Follow the bounce and soften the catch.','Start with small touches in the middle.','Move a soft ball a little wider each time.','Trace a figure eight around two rolled socks.'][i]
+ return `<svg id="puckDemo" viewBox="0 0 420 172" role="img" aria-label="${desc}" class="rink">
+ <rect x="12" y="14" width="396" height="144" rx="10" fill="white" stroke="#3387b6" stroke-width="5"/>
+ ${i===1?'<path d="M27 15H393" stroke="#ee0051" stroke-width="9"/>':''}
+ ${dots.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="15" fill="${i===0?'#fc3776':'#ffa52a'}"/>`).join('')}
+ <path d="${path}" stroke="#1892c7" stroke-width="4" stroke-dasharray="6 6" fill="none"/>
+ <circle r="11" fill="#091432" stroke="#fff" stroke-width="2"><animateMotion dur="${[8,6,2,3,6][i]}s" repeatCount="indefinite" path="${path}"/></circle>
+ </svg><p>${desc}</p><div class="actions">${btn('demo','Pause demo')}</div>`
 }
 let selectedClip
 function clip(i){
  selectedClip=i
  const [coach,id,cat,title,cue,tryIt]=clips[i],fav=db.favourites.includes(id),yt=youtube(id)
- const info=yt&&!db.yt?'<p>This coach’s YouTube lesson is in the parent guide. You can do the drill here without a video.</p>':`<p>Watch with a grown-up. ${yt?'YouTube':'Vimeo'} may show other content and links.</p>${btn('video',icon('play')+' Watch together','primary')}`
- modal(title,`<span class="label">${cat} · ${coach}</span><h3 style="margin:12px 0">${cue}</h3><div id="player" class="panel">${info}</div><div class="tip"><b>Try it</b>${tryIt}</div>
+ const info=id==='177725262'?btn('play:3',icon('play')+' Watch Break out wide','primary'):yt&&!db.yt?'<p>This coach’s YouTube lesson is in the parent guide. You can do the drill here without a video.</p>':`<p>Watch with a grown-up. ${yt?'YouTube':'Vimeo'} may show other content and links.</p>${btn('video',icon('play')+' Watch together','primary')}`
+ modal(title,`<span class="label">${cat} · ${coach}</span><h3 style="margin:12px 0">${cue}</h3><div id="player" class="panel">${i<5?puckDemo(i):""}${i<5&&!db.yt?"":info}</div><div class="tip"><b>Try it</b>${tryIt}</div>
  <small>Practise with a grown-up in a clear space. Use full gear and a coach on ice. Shoot only at a safe rink target. Stop if anything hurts.</small>
  <div class="actions">${btn('favourite',fav?'★ Saved':'☆ Save favourite')}${btn('cliplog','Log activity')}${['Dryland','SuperDeker'].includes(cat)?btn('train:'+(cat==='Dryland'?1:0),'Guided routine'):''}</div>`,true)
+ if(i<5&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){$('#puckDemo').pauseAnimations();$('[data-action=demo]').textContent='Play demo'}
 }
 function watch(){
  const [coach,id,,title]=clips[selectedClip]
- if(youtube(id)&&!db.yt)return
+ if(!available(id))return
  const player=$('#player')
  if(!videoAccess){gate(player,`A grown-up can load the ${youtube(id)?'YouTube':'Vimeo'} player for this visit. The provider receives connection data and may show links or ads.`,'allow');return}
  const src=youtube(id)?`https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0`:`https://player.vimeo.com/video/${id}?dnt=1&title=0&byline=0&portrait=0`
@@ -181,7 +206,7 @@ function gate(target,purpose,action){
 }
 function checkGate(){if(+$('#gate').value===answer)return true;$('#error').textContent='Try again with a grown-up.';return false}
 function settings(){
- modal('Settings',`<p>Saved in this browser on this device. Your log does not sync to GitHub. Clearing site data can remove it.</p><div class="actions">${btn('sound','Timer chime · '+(db.sounds?'On':'Off'))}${btn('download','Back up log')}${btn('import','Restore log')}</div>
+ modal('Settings',`<p>Saved in this browser on this device. Your log does not sync to GitHub. Clearing site data can remove it.</p><div class="actions">${btn('sound','Chime & dryland voice · '+(db.sounds?'On':'Off'))}${btn('download','Back up log')}${btn('import','Restore log')}</div>
  <details><summary>Practice plan for grown-ups</summary><p>Pick two days with a rest day between, like Tuesday and Saturday. Warm up together with 10 minutes of easy active play. Do the five-minute SuperDeker and dryland blocks as energy allows. Take water breaks and cool down with easy walking. Watch a play together and let your player explain it back.</p><p>On busy hockey days, just pick a play or rest. After two comfortable weeks, change the order of the footwork or let your player lead the mirror game. Keep effort light and movements controlled. No weights, max attempts or racing through reps.</p><p>Stay close, model each move and stop for pain or dizziness. Ask a qualified coach for help with technique.</p></details>
  <div class="panel"><h3>Parent guide</h3><p>Video access, coach links and training sources.</p>${btn('parent','Open parent guide')}${videoAccess?btn('lock','End video access'):''}</div><div id="extra"></div>`)
 }
@@ -291,6 +316,11 @@ document.addEventListener('click',e=>{
  playlog(){log({type:'Playbook',title:plays[which][0]})},
  cat(){category=value;render()},clip(){clip(i)},video:watch,allow(){if(checkGate()){videoAccess=true;watch()}},
  hidevideo(){clip(selectedClip)},
+ demo(){
+ const demo=$('#puckDemo')
+ if(demo.animationsPaused()){demo.unpauseAnimations();el.textContent='Pause demo'}
+ else{demo.pauseAnimations();el.textContent='Play demo'}
+ },
  favourite(){const id=clips[selectedClip][1];db.favourites=db.favourites.includes(id)?db.favourites.filter(s=>s!==id):[...db.favourites,id];persist();clip(selectedClip)},
  cliplog(){const [,,cat,title]=clips[selectedClip];log({type:({'Game sense':'Playbook','Puck control':'Stickhandling'})[cat]|| (types.includes(cat)?cat:'Other'),title})}
  }
