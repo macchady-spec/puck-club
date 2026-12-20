@@ -233,28 +233,117 @@ const available=id=>!written.has(id)&&(!youtube(id)||db.yt)
 let skill='All skills',query='',mode='Videos',activeShelf=[]
 const previewList=()=>clips.filter(c=>!youtube(c[1])&&available(c[1])).sort((a,b)=>Number(durations.has(a[1]))-Number(durations.has(b[1])))
 const categories=['All skills','Shooting','Strength','SuperDeker','Puck control','Passing','Skating','Game sense','Dryland']
+// Only published, reviewed Vimeo IDs are accepted. Ignore malformed or repeated rows.
+const weeklyDates=new Map()
+function mergeWeekly(rows){
+ if(!Array.isArray(rows))return
+ const seen=new Set(clips.map(c=>videoId(c[1])))
+ for(const row of rows){
+  if(!row||typeof row.id!=='string'||!/^\d{5,12}$/.test(row.id)||seen.has(row.id)||
+     !categories.slice(1).includes(row.category)||!/^\d{4}-\d\d-\d\d$/.test(row.added)||
+     ![row.coach,row.title,row.cue,row.tryIt].every(v=>typeof v==='string'&&v.trim()&&v.length<=500&&!/[<>]/.test(v)))continue
+  clips.push([row.coach,row.id,row.category,row.title,row.cue,row.tryIt])
+  weeklyDates.set(row.id,row.added);seen.add(row.id)
+ }
+}
+async function refreshWeekly(){
+ try{
+  const response=await fetch('./weekly.json',{cache:'no-cache'})
+  if(!response.ok)return
+  const count=clips.length
+  mergeWeekly(await response.json())
+  if(page==='Drills'&&clips.length!==count&&$('#catalogue')){
+   $('#catalogue').innerHTML=catalogue()
+   $('#latest').innerHTML=latestBtn()
+  }
+ }catch{} // Built-in lessons remain available offline.
+}
+function latestBtn(){
+ return weeklyDates.size?btn('shelf:Latest','Latest · '+weeklyDates.size,'chip '+(mode==='Latest'?'active':''),'aria-pressed="'+(mode==='Latest')+'"'):''
+}
+// Keep restricted Drive links separate from public clips, practice logs and exports.
+const familyKey='puckClub.drive.1'
+function parseFamily(raw){
+ const byId=new Map()
+ for(const line of raw.split(/\r?\n/)){
+  if(!line.trim())continue
+  const match=line.trim().match(/^(?:(.{1,90}?)\s+)?https:\/\/drive\.google\.com\/file\/d\/([\w-]{12,100})(?:\/(?:view|preview|edit))?\/?(?:\?[^\s]*)?$/)
+  if(!match)throw new Error('Use a Drive video link for each line. Open the file in Drive and choose Copy link.')
+  const [,name,id]=match
+  byId.set(id,{id,title:name?.trim()||'Family video '+(byId.size+1)})
+ }
+ return [...byId.values()]
+}
+function familyList(){
+ try{return parseFamily(localStorage.getItem(familyKey)||'')}catch{return []}
+}
+function familyEdit(){
+ const videos=familyList()
+ modal('Family videos',`<p>Use videos you own or have permission to save. Keep Drive sharing set to Restricted. Sign in to the matching Google account on this device.</p>
+ <label>Title and Drive video link, one per line<textarea id="privateLinks" rows="5" style="width:100%;padding:12px;font:inherit;border:1px solid #98a6c0;border-radius:12px" placeholder="Shot height https://drive.google.com/file/d/…/view">${esc(videos.map(v=>v.title+' https://drive.google.com/file/d/'+v.id+'/view').join('\n'))}</textarea></label>
+ <small>Saved only in this browser. Anyone using this browser can see the list. To remove a link, delete its line and save. Files in Drive stay untouched.</small>
+ <p id="familyError" role="alert"></p><div class="actions">${btn('familySave','Save list','primary')}${btn('family','Watch videos')}</div>`)
+}
+function familySave(){
+ try{
+  const list=parseFamily($('#privateLinks').value)
+  localStorage.setItem(familyKey,list.map(v=>v.title+' https://drive.google.com/file/d/'+v.id+'/view').join('\n'))
+  family();notice('Family list saved on this device')
+ }catch(e){$('#familyError').textContent=e.message}
+}
+function family(){
+ const videos=familyList()
+ modal('Family videos',`<p>Watch with a grown-up. Tap a title to load Google Drive. Google receives connection information and checks your access.</p>
+ <div id="familyScreen"></div>
+ ${videos.length?`<div class="grid">${videos.map((v,i)=>btn('drive:'+i,icon('play')+' '+esc(v.title),'secondary')).join('')}</div>`:'<p>To add Drive links, go to Settings → Parent guide → Manage family videos.</p>'}
+ <label class="choose" style="margin-top:16px">Choose a video from Files<input id="familyFile" type="file" accept="video/*"></label>
+ <small>For a private video, you can also choose it from Files. Playback stays on this device.</small>`,true)
+ $('#familyFile').onchange=()=>{
+  const f=$('#familyFile').files[0]
+  if(!f)return
+  releaseVideo()
+  videoURL=URL.createObjectURL(f)
+  $('#familyScreen').innerHTML=`<video playsinline controls style="width:100%;max-height:52vh;background:#071632" src="${videoURL}"></video><small id="localErr"></small>`
+  $('#familyScreen video').onerror=()=>$('#localErr').textContent='Try a video in MP4 format.'
+  box.scrollTop=0
+ }
+}
+function drivePlayer(i){
+ const v=familyList()[i]
+ if(!v)return
+ releaseVideo()
+ const base='https://drive.google.com/file/d/'+v.id
+ $('#familyScreen').innerHTML=`<h3>${esc(v.title)}</h3><iframe style="height:48vh" title="${esc(v.title)}" referrerpolicy="no-referrer" src="${base}/preview" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+ <p>Sign-in prompt or blank player? <a href="${base}/view" rel="noopener noreferrer" target="_blank">Open in Drive</a> or choose the video from Files below.</p>`
+ box.scrollTop=0
+}
+function familyGate(){
+ modal('Family videos','<div id="privateGate"></div>')
+ gate($('#privateGate'),'A grown-up can open the videos for this device.','familyUnlock')
+}
+
 function drills(){
  const options=['Videos','Favourites','All lessons']
- return `<div class="section"><h2>Drill library</h2>${logBtn}</div>
+ return `<div class="section"><h2>Drill library</h2>${btn('familyGate',icon('play')+' Family videos','textbtn')}</div>
  <div class="shelf"><input type="search" placeholder="Search drills or coaches" aria-label="Search drills or coaches" value="${esc(query)}" id="lookup">
  ${options.map(m=>btn('shelf:'+m,m,'chip '+(m===mode?'active':''),`aria-pressed="${mode===m}"`)).join('')}</div>
- <div class="chips">${categories.map(c=>btn('cat:'+c,c,'chip '+(c===skill?'active':''),`aria-pressed="${skill===c}"`)).join('')}</div>
+ <div class="chips"><span id="latest" style="display:contents">${latestBtn()}</span>${categories.map(c=>btn('cat:'+c,c,'chip '+(c===skill?'active':''),`aria-pressed="${skill===c}"`)).join('')}</div>
  <div id="catalogue">${catalogue()}</div>`
 }
 function catalogue(){
  const term=query.toLowerCase().trim()
  activeShelf=clips.map((_,i)=>i).filter(i=>{
  const [coach,id,cat,title,cue,t]=clips[i]
- return (mode==='Videos'?available(id):mode==='Favourites'?db.favourites.includes(id):true)&&(skill==='All skills'||cat===skill)&&[coach,cat,title,cue,t].join(' ').toLowerCase().includes(term)
- }).sort((a,b)=>categories.indexOf(clips[a][2])-categories.indexOf(clips[b][2])||Number(clips[b][1]==='193789728')-Number(clips[a][1]==='193789728')||Number(available(clips[b][1]))-Number(available(clips[a][1])))
+ return (mode==='Latest'?weeklyDates.has(id):mode==='Videos'?available(id):mode==='Favourites'?db.favourites.includes(id):true)&&(skill==='All skills'||cat===skill)&&[coach,cat,title,cue,t].join(' ').toLowerCase().includes(term)
+ }).sort((a,b)=>(weeklyDates.get(clips[b][1])||'').localeCompare(weeklyDates.get(clips[a][1])||'')||categories.indexOf(clips[a][2])-categories.indexOf(clips[b][2])||Number(clips[b][1]==='193789728')-Number(clips[a][1]==='193789728')||Number(available(clips[b][1]))-Number(available(clips[a][1])))
  const n=activeShelf.length
- return `<div class="section"><h3 aria-live="polite">${n} ${mode==='Videos'?'video':'lesson'}${n===1?'':'s'}</h3>${['SuperDeker','Dryland'].includes(skill)?btn('train:'+(skill==='Dryland'?1:0),'Guided routine','primary'):btn('nav:Shots','Shot practice '+icon('next'),'textbtn')}</div>
+ return `<div class="section"><h3 aria-live="polite">${n} ${['Videos','Latest'].includes(mode)?'video':'lesson'}${n===1?'':'s'}</h3>${['SuperDeker','Dryland'].includes(skill)?btn('train:'+(skill==='Dryland'?1:0),'Guided routine','primary'):btn('nav:Shots','Shot practice '+icon('next'),'textbtn')}</div>
  ${!n?`<p class="panel">${mode==='Favourites'?'Save a favourite inside a drill, or try another skill.':'Try a different search or skill.'} ${btn('clear','Show all videos')}</p>`:''}
  ${categories.slice(1).map(c=>{
  const group=activeShelf.filter(i=>clips[i][2]===c)
  return group.length?`<section class="collection"><h3>${c} <span>${group.length}</span></h3><div class="grid">${group.map(i=>{
  const [coach,id,cat,title,cue]=clips[i]
- return btn('clip:'+i,`<span class="watch">${icon(available(id)?'play':'Playbook')}${available(id)?(durations.get(id)?'Video · '+clock(durations.get(id)):'Video'):i<5?'Puck demo':id==='177725262'?'Playbook':written.has(id)?'Activity':'Parent guide'}${db.favourites.includes(id)?' ★':''}</span><strong>${title}</strong><span class="sub">${cue}</span><small>${coach}</small>`,'tile film')
+ return btn('clip:'+i,`<span class="watch">${icon(available(id)?'play':'Playbook')}${available(id)?(durations.get(id)?'Video · '+clock(durations.get(id)):'Video'):i<5?'Puck demo':id==='177725262'?'Playbook':written.has(id)?'Activity':'Parent guide'}${db.favourites.includes(id)?' ★':''}</span><strong>${title}</strong><span class="sub">${cue}</span><small>${coach}${weeklyDates.has(id)?' · Added '+weeklyDates.get(id):''}</small>`,'tile film')
  }).join('')}</div></section>`:''}).join('')}`
 }
 document.addEventListener('input',e=>{if(e.target.id==='lookup'){query=e.target.value;$('#catalogue').innerHTML=catalogue()}})
@@ -318,6 +407,7 @@ function settings(){
 }
 function guide(){
  modal('Parent guide',`<p>Preview each lesson before sharing it. The grown-up question is a reminder, not a security lock. Third-party players can include ads, other videos and links. No player loads until requested. Close the tab or end video access in Settings when finished.</p>
+ <div class="actions">${btn("familyEdit","Manage family videos","primary")}</div>
  <details><summary>Preview the video library</summary><p>Load six Vimeo players at a time to check lessons together. The provider receives connection information. External links may appear.</p>${btn('preview:0','Preview videos')}</details>
  <details><summary>YouTube setup</summary><p>YouTube requires the site owner to <a href="https://support.google.com/policies/answer/9664901" target="_blank" rel="noopener noreferrer">designate this site as child-directed</a>, even for privacy-enhanced embeds. Verify the full site URL with Google Search Console and apply the tag for this site before enabling playback. Leave this off if unsure.</p>
  ${btn('youtube',db.yt?'Disable YouTube embeds':'I’ve tagged this site · Enable embeds')}</details>
@@ -582,6 +672,7 @@ document.addEventListener('click',e=>{
  sound(){db.sounds=!db.sounds;persist();chime();settings()},
  parent(){gate($('#extra'),'Open video and coaching resources for adults.','guide');box.scrollTop=box.scrollHeight},
  guide(){if(checkGate())guide()},
+ familyGate,familyEdit,familySave,family,familyUnlock(){if(checkGate())family()},drive(){drivePlayer(i)},
  youtube(){db.yt=!db.yt;persist();guide();$('dialog details').open=true},
  lock(){videoAccess=false;settings()},
  start(){queued=true;train(next()<0?0:next())},train(){train(i)},
@@ -600,7 +691,7 @@ document.addEventListener('click',e=>{
  read(){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(plays[which][3][frame].slice(8).join('. ')))},
  answer(){const p=plays[which];$('#feedback').textContent=i===p[6]?'You got it! '+p[2]:'Have another look. '+p[2];$('#feedback').className='tip';$('#feedback').scrollIntoView({block:'nearest'})},
  playlog(){log({type:'Playbook',title:plays[which][0]})},
- cat(){skill=value;render()},shelf(){mode=value;render()},clear(){mode='Videos';skill='All skills';query='';render()},
+ cat(){skill=value;render()},shelf(){mode=value;if(mode==='Latest'){query='';skill='All skills'}render()},clear(){mode='Videos';skill='All skills';query='';render()},
  preview(){preview(i)},stage(){setStage(i)},coachclip(){coachclip(value)},strength,shotnav(){goShots();$('#counter').scrollIntoView()},showcounts(){page='Progress';render();scrollTo(0,0)},
  count(){addShot(value)},undo(){addShot('')},finishshots:finishShots,commitshots:commitShots,review,tip,resetmarks:clearMarks,freeze,unfreeze(){captures.pop();photoUI()},sheet,
  scrub(){scrub(i)},movieplay(){const v=$('#film');if(v.paused)v.play().catch(()=>{$('#movieErr').textContent='Could not play. Try an MP4.'});else v.pause()},clip(){clip(i)},video:watch,allow(){if(checkGate()){videoAccess=true;watch()}},
@@ -619,5 +710,6 @@ window.addEventListener('hashchange',()=>{if(box.open)close();page=location.hash
 if(location.hash==='#drills')page='Drills'
 if(location.hash==='#shots')page='Shots'
 render()
+if(typeof fetch==='function'&&location.protocol==='https:'){refreshWeekly();window.addEventListener('pageshow',e=>{if(e.persisted)refreshWeekly()})}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./worker.js').catch(()=>{})
 
