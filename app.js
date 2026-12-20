@@ -19,7 +19,7 @@ const esc=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&a
 const pad=n=>String(n).padStart(2,'0'), day=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const clock=s=>`${pad(Math.floor(s/60))}:${pad(s%60)}`
 const lengthText=s=>[s>=60?Math.floor(s/60)+' min':'',s%60?s%60+' sec':''].filter(Boolean).join(' ')||'0 min'
-const key='puckClub.1', types=['SuperDeker','Dryland','Playbook','Team practice','Game','Skating','Stickhandling','Fitness','Shooting','Other']
+const key='puckClub.1', types=['SuperDeker','Dryland','Playbook','Team practice','Game','Skating','Stickhandling','Fitness','Shooting','Street hockey','Shooting pad','Other']
 let db={entries:[],sounds:true,favourites:[]},storageOK=true
 try{Object.assign(db,JSON.parse(localStorage.getItem(key)));localStorage.setItem(key,JSON.stringify(db))}catch{storageOK=false}
 function persist(){try{localStorage.setItem(key,JSON.stringify(db));storageOK=true}catch{storageOK=false}}
@@ -42,7 +42,7 @@ const next=()=>lineup().findIndex((_,i)=>!done(i))
 function today(){
  const n=next()
  return `<div class="hero"><h1>Quick hands<br><em>Fast feet</em></h1><div class="meta">${icon('clock')} 15 min <i></i>${icon('layers')} 3 activities</div>${btn('start',icon('play')+(n===-1?'Practice again':[0,1,2].some(done)?'Continue practice':'Start practice'),'primary')}</div>
- <div class="today"><div class="section"><h2>Today’s lineup</h2>${logBtn}</div>
+ <div class="today">${practiceLinks()}<div class="section"><h2>Today’s lineup</h2>${logBtn}</div>
  ${lineup().map(([title,sub,img],i)=>btn('train:'+i,`<img src="${img}.webp" alt=""><span class="info"><strong>${title}</strong><span class="label" data-min="5 min">${sub}${done(i)?' · Done':''}</span></span><span class="duration">${icon('clock')} 5 min</span><span class="circle">${icon(done(i)?'check':'play')}</span>`,'row '+(done(i)?'done':''))).join('')}
  ${n===-1?'<div class="tip center"><b>Lineup complete!</b>Tell someone one move you want to try next game.</div>':''}</div>`
 }
@@ -50,13 +50,128 @@ function render(){
  $('header').innerHTML=btn('nav:Today',logo+'<span>Puck <em>Club</em></span>','brand')+`<nav>${['Today','Drills','Shots','Playbook','Progress'].map(n=>btn('nav:'+n,icon(n)+n,page===n?'active':'',page===n?'aria-current="page"':'')).join('')}</nav>`+btn('settings',icon('gear'),'icon','aria-label="Settings"')
  main.innerHTML=(!storageOK?'<p class="tip">Storage unavailable. Leave this tab open and export your log before closing.</p>':'')+({Today:today,Drills:drills,Shots:shots,Playbook:playbook,Progress:progress})[page]()
 }
+// Each set is five 45-second turns with a 15-second rest after each.
+const stations=['SuperDeker','Driveway','Shooting pad']
+const setup=[
+ 'Place the board flat with clear space around it. Use the ePuck and a clean blade. Stand off the surface with soft knees. Keep the puck on the board. No shooting.',
+ 'With a grown-up, use a flat, dry driveway closed to cars or an enclosed court. Never play in a live street. Wear a helmet with full cage, gloves and grippy shoes. Use a soft ball and a street stick. Secure an empty net with a backstop away from people, windows and cars. Keep the stick below your knees. Walk. Stop if the ball leaves the area. Let an adult fetch it.',
+ 'Use the same closed, dry area with a grown-up, helmet and full cage, gloves, grippy shoes, empty net and backstop. No people or breakables in range. Lay the shooting pad flat so it cannot slide. Keep shoes off it. Use a soft practice puck. Mark a low stripe just above a pretend goalie pad on the net. Keep the stick low. Save hard pucks for a supervised shooting facility.'
+]
+const circuits=[
+ [0,'Light chaser','Game 1 · Training','Start a fresh Game 1 each turn. Use the board’s own lights. The drawing is an example.',[
+ ['Park on the light','Guide the puck to the light. Stop it there, then find the next one.','Can you stop on three lights without sliding past?','M57 111L151 49 258 106 342 48'],
+ ['Shortest path','Spot the next light first. Slide straight there with one push.','Skip the extra taps between two lights.','M69 105L304 57 143 48 211 116'],
+ ['Quiet backhand','When a light is on your backhand side, cushion the puck and guide it back.','Make the catch as quiet as you can.','M210 94Q111 38 61 87T211 94'],
+ ['Reach and return','Move to a wide light and bring your hands back in front. Keep both feet steady.','Bend your knees a little instead of leaning over.','M200 102L47 59 200 102 351 66 200 102'],
+ ['Look and call','After a clean stop, glance up and say the colour a grown-up holds up. Then find the next light.','The helper stays clear of your stick. Alone? Call a colour in the room.','M61 57L193 114 330 58 193 114']
+ ]],
+ [0,'Deke lab','Free practice · Lights off','Use the board as a smooth surface. Imagine the dots. Keep objects off the board.',[
+ ['Tiny taps','Slide the puck back and forth a blade length in front of you. Turn the top hand.','See if you can make five gentle touches without a slap.','M142 84L250 84 142 84'],
+ ['Leave the phone booth','Make two little touches, reach wide, then bring the puck home. Switch sides.','Keep your top hand away from your jersey.','M165 90H226 165 333 165 226 165 55 165'],
+ ['Draw a smile','Sweep from side to side in a shallow smile. Cup the puck at each end.','Try the same smooth curve in both directions.','M57 56Q200 161 343 56Q200 161 57 56'],
+ ['Figure eight','Loop around two imaginary dots. Cross in the middle, then go the other way.','Make a slow, smooth eight. On Pro, try Game 8 another day.','M200 84C61 -60 18 223 200 84S389 225 200 84'],
+ ['Fake and pull','Show the puck wide. Use the toe to pull it in, then push it the other way. Mirror the drawing if you like.','Try one slow fake to each side. Keep the blade close.','M181 93L308 52Q354 42 305 85L234 117 75 67']
+ ]],
+ [0,'Pass and catch','Game 3 · Rebound bands','Ask a grown-up to check both bands are secure. Start Game 3 each turn. Skip this set if the bands are missing.',[
+ ['Easy bank','Nudge the puck into one band. Put the blade down early to meet the return.','Try one gentle pass that comes right back to you.','M169 94L375 94 169 94'],
+ ['Catch like a pillow','Pass to a band. Move the blade back a little as the puck arrives.','Can you keep the return within a blade length?','M226 71L25 71 243 71'],
+ ['Backhand return','Send a soft pass to your backhand side band. Cushion the return on the backhand.','Change sides if needed. Keep the blade square to the return.','M173 118L25 85 173 52'],
+ ['Catch and move','After the rebound, move the puck sideways before passing again.','Imagine a defender reaching where you just caught it.','M175 107L375 107 175 107 175 53 375 53 175 53'],
+ ['Switch the wall','Pass to one band, stop the return, then pass to the opposite band.','Count pairs of clean catches. Reset if the puck bounces away.','M200 86L375 86 200 86 25 86 200 86']
+ ]],
+ [1,'Street hands','Soft ball · Solo','Use two chalk dots or imagine them two blade lengths apart. No cones needed. Leave room to walk around them.',[
+ ['Traffic lights','Walk the ball forward. Say red and freeze it. Say green and go.','Let a grown-up call the colours for a surprise.','M71 126L139 91 224 91 310 48'],
+ ['Around the islands','Guide the ball around two dots in a figure eight. Walk slowly.','Try an eight without touching either island.','M200 88C61 -52 18 224 200 88S389 229 200 88','islands'],
+ ['Two little gates','Move through an imaginary gap. Stop, turn and come back through it on the backhand.','Keep the ball near your feet when you turn.','M60 104H276Q356 84 276 64H60','gate'],
+ ['Hide the ball','Pretend the dot is a defender. Walk past with your body between the dot and the ball.','Look back once before turning. Change sides next time.','M80 116Q103 43 200 48T334 111','marker'],
+ ['Pull and escape','Approach the dot slowly. Pull the ball back with the toe, then slip around the other side.','Try going left once and right once.','M123 129L173 90 126 113Q241 136 276 54L270 36','marker']
+ ]],
+ [1,'Beat the goalie','Soft ball · Empty net','Start about two stick lengths away. Aim low. Take one or two shots each turn, then rest. Retrieve only when all sticks are still.',[
+ ['Pass it in','Look at the middle of the empty net. Sweep the ball along the ground like a pass.','Can you roll it in without making it bounce?','M200 135L200 34','net'],
+ ['Pick a post','Pick one inside corner. Roll the ball there, then try the other side.','Look at the space beside the post before the ball.','M200 135L125 34','net'],
+ ['Walk and shoot','Walk two short steps with the ball. Set your feet and sweep toward the net.','Finish balanced enough to freeze for two seconds.','M116 134L144 110 160 84 254 34','net'],
+ ['Move the goalie','Show the ball on one side. Pull it across your body, then slide it into open space.','Keep the ball close while you change direction.','M195 136L260 98 141 94 147 34','net'],
+ ['Late call','A grown-up behind you calls left or right. Look first, then send the ball to that side.','Playing solo? Pick a side before your final touch.','M192 128L215 90 277 34','net']
+ ]],
+ [2,'Over the pad','Soft practice puck · Empty net','Start close. Use a smooth shooting pad, never the SuperDeker. One or two gentle tries each turn. Pause to retrieve when the lane is clear.',[
+ ['Find the middle','Rest the puck near the middle of the blade. Slide it forward a little and back. No shot yet.','Feel the puck stay with your blade instead of knocking it away.','M120 124L217 78 120 124','pad'],
+ ['Shift and sweep','Start beside your back foot. Shift gently toward your front foot and sweep a low shot.','Stay balanced. No big wind-up.','M123 132Q145 98 176 87L204 34','pad'],
+ ['A little daylight','Sweep forward. Let the blade open a tiny bit as the puck leaves. Keep your finish low.','Look for a sliver of space under the puck. Avoid scooping.','M111 131Q163 125 200 83L222 34','pad'],
+ ['Find the window','Look at the stripe just above the pretend pad. Sweep through and point the blade toward that window.','A small lift is enough. Keep both hands working together.','M252 133Q232 107 206 83L141 34','pad'],
+ ['Pull, then lift','Pull the puck in a little. Get balanced, look up and sweep to the stripe.','Repeat the easiest shot. If it stays flat, go back to a slow sweep.','M315 118L226 112Q209 98 211 81L263 34','pad']
+ ]]
+]
+let place=0,series=0
+function practiceLinks(){
+ return `${db.pending?.i>=3?btn('returnRound',icon('play')+' Resume '+roundPlan(db.pending.i).name+' · '+clock(db.pending.elapsed),'textbtn'):''}<div class="practiceLinks">${stations.map((name,i)=>btn('station:'+i,icon(i===2?'Shots':i===1?'play':'Drills')+name,'secondary')).join('')}</div>`
+}
+function station(k,j){
+ place=k;series=j??circuits.findIndex(c=>c[0]===k)
+ const [,title,gear,guide,moves]=circuits[series]
+ const pending=db.pending?.i>=3?roundPlan(db.pending.i):null
+ modal(stations[k],`<div class="chips">${circuits.map(([p,n],i)=>p===k?btn('series:'+i,n,'chip '+(series===i?'active':''),'aria-pressed="'+(series===i)+'"'):'').join('')}</div>
+ <span class="label">${gear}</span><p>${guide}</p>
+ <div class="tip"><b>Check with a grown-up</b>${setup[k]} Warm up first. Stop if tired or sore.</div>
+ ${pending?btn('returnRound','Resume '+pending.name,'secondary','style="margin-top:12px"'):''}
+ <div class="actions">${btn('circuit:'+roundId(),icon('play')+' Start 5 minutes','primary')}${k===2?btn('shotnav','Shot counter'):k===0?btn('boardVideos','Board videos'):btn('station:2','Got a pad?')}</div>
+ <p style="margin-top:12px">Try all five with a 15-second break after each, or tap a move to see it and practise for 45 seconds.</p>
+ <div class="moveList">${moves.map(([name,cue],i)=>btn('detail:'+i,`<b>${i+1}</b><span><strong>${name}</strong><small>${cue}</small></span>${icon('next')}`,'moveItem')).join('')}</div>`,true)
+}
+function diagram(move,k){
+ const [name,,,path,kind]=move,net=['net','pad'].includes(kind),start=path.match(/^M(\d+) (\d+)/)
+ const dots=kind==='islands'?[[116,88],[282,88]]:kind==='gate'?[[200,50],[200,118]]:kind==='marker'?[[200,84]]:[]
+ return `<svg class="routeMap" viewBox="0 0 400 166" aria-label="${name}. Follow the dashed path from the pink ring." role="img">
+ <rect x="3" y="3" width="394" height="160" rx="18" fill="${k?'#e3edf7':'#e9f8ff'}" stroke="#9cb7d0" stroke-width="3"/>
+ ${k===0?'<path d="M24 24V142M376 24V142" stroke="#233561" stroke-width="8"/><path d="M200 6V160" stroke="#bad4e5" stroke-width="2"/>':''}
+ ${kind==='pad'?'<rect x="68" y="73" width="264" height="75" rx="4" fill="white" stroke="#99b9cf" stroke-width="2"/>':''}
+ ${net?'<path d="M106 39V16H294V39" fill="#fff" stroke="#c8234d" stroke-width="7" stroke-linejoin="round"/><path d="M111 36H289" stroke="#df4771" stroke-width="3" stroke-dasharray="5 5"/>':''}
+ ${dots.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="11" fill="#ffa734" stroke="white" stroke-width="3"/>`).join('')}
+ <path d="${path}" stroke="#0872b4" stroke-width="4" fill="none" stroke-dasharray="7 6"/>
+ <circle cx="${start[1]}" cy="${start[2]}" r="13" fill="none" stroke="#ec0051" stroke-width="3"/>
+ <circle r="10" fill="${k===1?'#ee5e00':'#0c1732'}" stroke="#fff" stroke-width="2"><animateMotion dur="4s" repeatCount="indefinite" path="${path}"/></circle></svg>`
+}
+function detail(i){
+ const m=circuits[series][4][i]
+ modal(m[0],`<span class="label">${circuits[series][2]} · ${i+1} of 5</span>${diagram(m,place)}
+ <small>Top view · Start at the pink ring. Mirror it for the other side.</small>
+ <p style="margin:12px 0">${m[1]}</p><div class="tip"><b>Try this</b>${m[2]}</div>
+ <div class="actions">${btn('circuit:'+roundId(i),icon('clock')+' Start 45 sec','primary')}${btn('motion','Pause demo')}${btn('series:'+series,'All five')}${btn('detail:'+((i+1)%5),'Next move '+icon('next'))}</div>`)
+ if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)toggleMotion()
+}
+function toggleMotion(){
+ const map=$('.routeMap')
+ if(map.animationsPaused())map.unpauseAnimations();else map.pauseAnimations()
+ $('[data-action=motion]').textContent=map.animationsPaused()?'Play demo':'Pause demo'
+}
+const roundId=(n=-1)=>3+6*series+n+1
+function roundPlan(id){
+ const j=Math.floor((id-3)/6),n=(id-3)%6-1,[k,title,,,moves]=circuits[j]
+ const steps=n<0?moves.flatMap(([name,cue],i)=>[[45,name,cue],[15,i===4?'Cool down':'Rest',i===4?'Shake out your hands and take a drink.':'Up next, '+moves[i+1][0]+'.']]):[[45,...moves[n].slice(0,2)]]
+ return {j,k,n,name:n<0?title:moves[n][0],type:['SuperDeker','Street hockey','Shooting pad'][k],steps,max:n<0?300:45}
+}
+function startCircuit(id,replace=false){
+ if(roundPlan(id).k===2&&shotString()&&db.draftShots.date!==day()){finishShots();return}
+ if(db.pending&&!replace){
+ modal('Paused timer',`<p>Starting this drill will replace ${lengthText(db.pending.elapsed)} of unsaved time.</p><div class="actions">${btn('resumeOld','Resume previous','primary')}${btn('replace:'+id,'Start new')}</div>`)
+ return
+ }
+ queued=false;activity=id;begin()
+}
+function resumeOld(){activity=db.pending.i;queued=false;begin(db.pending.free,db.pending.elapsed)}
+function oldPlan(){const p=roundPlan(activity);station(p.k,p.j)}
+function padStats(){
+ if(shotString()&&db.draftShots.date!==day())return '<small>Save the previous round in Shots to count more.</small>'
+ const s=shotString()
+ return `<small>Grown-up tally · ${s.length} shots · ${s.replaceAll('g','').length} lifted · ${s.split('t').length-1} in window</small><div class="actions center">${Object.entries(resultNames).map(([k,n])=>btn('padCount:'+k,'+ '+n,'secondary')).join('')}${btn('padUndo','Undo','textbtn',s?'':'disabled')}</div>`
+}
+
 function train(i){
  activity=i
  if(i===2){openPlay(playToday());return}
  const isBoard=i===0, saved=db.pending?.i===i?db.pending:null
  modal(lineup()[i][0],`<p>${isBoard?'Five 45-second rounds, each with a 15-second break. Use Game 1 and start each round with the light. You can also just time your own practice.':'A five-minute movement game with a grown-up. On two non-consecutive days a week, try one round when you feel fresh. Skip it when tired or on a busy game day.'}</p>
  <div class="tip"><b>Before you start</b>Warm up with easy movement first. Wear grippy shoes. Clear the floor and have a grown-up nearby. ${isBoard?'Stay off the board and keep your stick low.':'Use only your body weight. Choose small, easy steps.'} Rest whenever you need to. Stop if anything hurts.</div>
- <div class="actions">${saved?btn('resume','Resume '+clock(saved.elapsed),'primary'):''}${btn('begin:guided',icon('play')+(saved?'New round':'Start 5 min'),saved?'secondary':'primary')}${isBoard?btn('begin:free','Stopwatch'):''}</div>
+ <div class="actions">${saved?btn('resume','Resume '+clock(saved.elapsed),'primary'):''}${btn('begin:guided',icon('play')+(saved?'New round':'Start 5 min'),saved?'secondary':'primary')}${isBoard?btn('station:0','Choose board drills'):''}${isBoard?btn('begin:free','Stopwatch'):''}</div>
  <details><summary>See all the moves</summary>${(isBoard?hands:feet).map(([s,n,t])=>`<p><b>${s}s · ${n}</b><br>${t}</p>`).join('')}</details>
  ${db.pending&&!saved?'<small>Starting a timer will replace the other paused timer.</small>':''}`)
 }
@@ -73,8 +188,9 @@ function stopTimer(){
  run.offset=elapsed();run.start=0;halt();checkpoint()
 }
 function begin(free=false,offset=0,paused=false){
- run={free,offset,start:paused?0:Date.now(),max:free?86400:300,steps:activity===0?hands:feet}
- modal(lineup()[activity][0],`<div class="timer center"><div class="label" id="round"></div><div class="time" id="time"></div><div class="track" ${free?'hidden':''}><div></div></div><div aria-live="polite" id="move"></div></div><div class="actions center" id="controls"></div><small class="center" id="elapsed"></small>`)
+ const plan=activity>=3?roundPlan(activity):null
+ run={free,offset,start:paused?0:Date.now(),max:plan?.max||(free?86400:300),steps:plan?.steps||(activity===0?hands:feet),plan}
+ modal(plan?.name||lineup()[activity][0],`<div class="timer center"><div class="label" id="round"></div><div class="time" id="time"></div><div class="track" ${free?'hidden':''}><div></div></div><div aria-live="polite" id="move"></div></div><div class="actions center" id="controls"></div><small class="center" id="elapsed"></small>${plan?.k===2?'<div id="padStats" class="center">'+padStats()+'</div>':''}`)
  if(!paused)startTick();else tick()
 }
 function startTick(){
@@ -92,15 +208,15 @@ function tick(){
  if(finished)stopTimer()
  if(t%5===0||!t)checkpoint()
  $('#time').textContent=clock(finished?0:run.free?t:step[0]-left)
- $('.track div').style.width=t/3+'%'
- $('#elapsed').textContent=lengthText(t)+' elapsed · '+(run.free?'Stopwatch':'5 min including breaks')
+ $('.track div').style.width=100*t/run.max+'%'
+ $('#elapsed').textContent=lengthText(t)+' elapsed · '+(run.free?'Stopwatch':run.max===45?'One drill':'5 min including breaks')
  if(run.step!==i||run.playing!==run.start||finished||t===1){
  const changed=run.step!==i
  if(run.step!==undefined&&changed)chime()
  run.step=i;run.playing=run.start
- $('#round').textContent=finished?'Complete':!run.start?'Paused':run.free?'Stopwatch':activity===0?'Round '+(1+Math.floor(i/2))+' of 5':'Move '+(i+1)+' of '+run.steps.length
+ $('#round').textContent=finished?'Complete':!run.start?'Paused':run.free?'Stopwatch':run.max===45?'Single drill':activity===0||run.plan?'Round '+(1+Math.floor(i/2))+' of 5':'Move '+(i+1)+' of '+run.steps.length
  let [title,cue]=finished?['Great practice!','Cool down with an easy walk and water. Save your time below.']:run.free?['Your own pace','Try a favourite drill. Take breaks when you need them.']:step.slice(1)
- if(changed&&activity===1&&db.sounds&&window.speechSynthesis&&run.start){
+ if(changed&&(activity===1||run.plan)&&db.sounds&&window.speechSynthesis&&run.start){
  const voice=new SpeechSynthesisUtterance(title+'. '+cue)
  voice.lang='en-CA';speechSynthesis.cancel();speechSynthesis.speak(voice)
  }
@@ -325,7 +441,7 @@ function familyGate(){
 function drills(){
  const options=['Videos','Favourites','All lessons']
  return `<div class="section"><h2>Drill library</h2>${btn('familyGate',icon('play')+' Family videos','textbtn')}</div>
- <div class="shelf"><input type="search" placeholder="Search drills or coaches" aria-label="Search drills or coaches" value="${esc(query)}" id="lookup">
+ ${practiceLinks()}<div class="shelf"><input type="search" placeholder="Search drills or coaches" aria-label="Search drills or coaches" value="${esc(query)}" id="lookup">
  ${options.map(m=>btn('shelf:'+m,m,'chip '+(m===mode?'active':''),`aria-pressed="${mode===m}"`)).join('')}</div>
  <div class="chips"><span id="latest" style="display:contents">${latestBtn()}</span>${categories.map(c=>btn('cat:'+c,c,'chip '+(c===skill?'active':''),`aria-pressed="${skill===c}"`)).join('')}</div>
  <div id="catalogue">${catalogue()}</div>`
@@ -401,7 +517,7 @@ function gate(target,purpose,action){
 }
 function checkGate(){if(+$('#gate').value===answer)return true;$('#error').textContent='Try again with a grown-up.';return false}
 function settings(){
- modal('Settings',`<p>Saved in this browser on this device. Your log does not sync to GitHub. Clearing site data can remove it.</p><div class="actions">${btn('sound','Chime & dryland voice · '+(db.sounds?'On':'Off'))}${btn('download','Back up log')}${btn('import','Restore log')}</div>
+ modal('Settings',`<p>Saved in this browser on this device. Your log does not sync to GitHub. Clearing site data can remove it.</p><div class="actions">${btn('sound','Chime & practice voice · '+(db.sounds?'On':'Off'))}${btn('download','Back up log')}${btn('import','Restore log')}</div>
  <details><summary>Practice plan for grown-ups</summary><p>Pick two days with a rest day between, like Tuesday and Saturday. Warm up together with 10 minutes of easy active play. Do the five-minute SuperDeker and dryland blocks as energy allows. Take water breaks and cool down with easy walking. Watch a play together and let your player explain it back.</p><p>On busy hockey days, just pick a play or rest. After two comfortable weeks, change the order of the footwork or let your player lead the mirror game. Keep effort light and movements controlled. No weights, max attempts or racing through reps.</p><p>Stay close, model each move and stop for pain or dizziness. Ask a qualified coach for help with technique.</p></details>
  <div class="panel"><h3>Parent guide</h3><p>Video access, coach links and training sources.</p>${btn('parent','Open parent guide')}${videoAccess?btn('lock','End video access'):''}</div><div id="extra"></div>`)
 }
@@ -412,7 +528,7 @@ function guide(){
  <details><summary>YouTube setup</summary><p>YouTube requires the site owner to <a href="https://support.google.com/policies/answer/9664901" target="_blank" rel="noopener noreferrer">designate this site as child-directed</a>, even for privacy-enhanced embeds. Verify the full site URL with Google Search Console and apply the tag for this site before enabling playback. Leave this off if unsure.</p>
  ${btn('youtube',db.yt?'Disable YouTube embeds':'I’ve tagged this site · Enable embeds')}</details>
  <details><summary>Coach links · adults only</summary><p>These links open the original video sites. Preview them away from the child’s screen.</p>${clips.map(([coach,id,cat,title])=>`<p>${cat} · <a target="_blank" rel="noopener noreferrer" href="${youtube(id)?'https://www.youtube.com/watch?v=':'https://vimeo.com/'}${videoId(id)}">${title} — ${coach}</a></p>`).join('')}</details>
- <details><summary>Training references</summary><p><a target="_blank" rel="noopener noreferrer" href="https://howtohockey.com/how-to-raise-the-puck-and-improve-your-accuracy/">Coach Jeremy · lifting the puck</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://portal.usahockey.com/cx/hockey-development-coordinator/coaching-development/8u_dryland_training-5.pdf">USA Hockey · wrist shot</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.hockeycanada.ca/en-ca/hockey-programs/players/essentials/age-divisions/under-11">Hockey Canada · U11 development</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.healthychildren.org/English/healthy-living/sports/Pages/Strength-Training.aspx">American Academy of Pediatrics · strength training</a></p><p>The short activities and diagrams are original practice suggestions. Follow your coach’s team rules.</p></details>`)
+ <details><summary>Training references</summary><p><a href="https://superdeker.com/pages/game-modes" target="_blank" rel="noopener noreferrer">SuperDeker game modes</a></p><p><a href="https://www.canadaballhockey.ca/en/page/about/equipment.html" target="_blank" rel="noopener noreferrer">Canadian Ball Hockey Association equipment</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://howtohockey.com/how-to-raise-the-puck-and-improve-your-accuracy/">Coach Jeremy · lifting the puck</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://portal.usahockey.com/cx/hockey-development-coordinator/coaching-development/8u_dryland_training-5.pdf">USA Hockey · wrist shot</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.hockeycanada.ca/en-ca/hockey-programs/players/essentials/age-divisions/under-11">Hockey Canada · U11 development</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.healthychildren.org/English/healthy-living/sports/Pages/Strength-Training.aspx">American Academy of Pediatrics · strength training</a></p><p>The short activities and diagrams are original practice suggestions. Follow your coach’s team rules.</p></details>`)
 }
 
 
@@ -420,7 +536,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2)
 function log(entry={},timed=false){
  const {type='SuperDeker',title='',date=day(),seconds=0,score='',note='',id}=entry
  const original=!!id
- modal(original?'Edit activity':'Log activity',`<form id="record"><label>Activity<select name="type">${types.map(t=>`<option ${t===type?'selected':''}>${t}</option>`).join('')}</select></label>
+ modal(original?'Edit activity':'Log activity',`${timed&&activity>=3&&roundPlan(activity).k===2&&shotString()&&db.draftShots.date===day()?'<p>This also saves all '+shotString().length+' shots in today’s open round. Time counts once.</p>':''}<form id="record"><label>Activity<select name="type">${types.map(t=>`<option ${t===type?'selected':''}>${t}</option>`).join('')}</select></label>
  <label>What did you do?<input name="title" value="${esc(title)}" placeholder="Optional, e.g. bike ride" maxlength="70"></label>
  <div class="fieldpair"><label>Minutes<input name="mins" type="number" min="0" max="1440" inputmode="numeric" placeholder="0" value="${seconds?Math.floor(seconds/60):''}"></label><label>Seconds<input name="secs" type="number" min="0" max="59" inputmode="numeric" placeholder="0" value="${seconds?seconds%60:''}"></label></div>
  <label id="score" ${type!=='SuperDeker'?'hidden':''}>Best round score (optional)<input name="points" type="number" min="0" max="9999" inputmode="numeric" value="${esc(score)}"></label>
@@ -437,6 +553,10 @@ function log(entry={},timed=false){
  const item={id:id||uid(),type:v.type,title:v.title.trim()||v.type,seconds:s,date:v.date,score:v.points||'',note:v.note.trim()}
  if(original)db.entries=db.entries.map(e=>e.id===id?item:e)
  else db.entries.unshift(item)
+ if(timed&&activity>=3&&roundPlan(activity).k===2&&shotString()&&db.draftShots.date===day()){
+ db.entries.unshift({id:uid(),date:day(),type:'Shooting',shots:shotString(),seconds:0,title:'Pad-height practice',note:'',score:''})
+ delete db.draftShots
+ }
  if(timed)delete db.pending
  persist()
  const go=queued&&!original&&item.date===day()&&next()>=0
@@ -541,13 +661,14 @@ function counter(){
  <div class="actions">${btn('finishshots','Save round','primary',s?'':'disabled')}${btn('review','Review a clip')}${btn('showcounts','Progress')}</div></section>`
 }
 function addShot(k){
+ if(run?.plan&&shotString()&&db.draftShots.date!==day())return
  if(k&&db.draftShots?.date&&db.draftShots.date!==day()&&shotString()){
  modal('Previous round',`<p>Save your previous round before starting today’s shots.</p>${btn('finishshots','Save round','primary')}`);return
  }
  const sequence=k?shotString()+k:shotString().slice(0,-1)
  db.draftShots={sequence,date:db.draftShots?.date||day()}
  if(!sequence)delete db.draftShots
- persist();$('#counter').innerHTML=counter()
+ persist();if($('#padStats'))$('#padStats').innerHTML=padStats();else $('#counter').innerHTML=counter()
 }
 function finishShots(){
  const s=shotString()
@@ -669,6 +790,9 @@ document.addEventListener('click',e=>{
  const handlers={
  nav(){page=value;render();scrollTo(0,0)},
  close,settings,download,import:restore,
+ station(){station(i)},series(){station(circuits[i][0],i)},detail(){detail(i)},motion:toggleMotion,circuit(){startCircuit(i)},replace(){startCircuit(i,true)},resumeOld,returnRound:resumeOld,
+ padCount(){addShot(value)},padUndo(){addShot('')},
+ boardVideos(){close();page='Drills';mode='Videos';query='';skill='SuperDeker';render();scrollTo(0,0)},
  sound(){db.sounds=!db.sounds;persist();chime();settings()},
  parent(){gate($('#extra'),'Open video and coaching resources for adults.','guide');box.scrollTop=box.scrollHeight},
  guide(){if(checkGate())guide()},
@@ -681,8 +805,8 @@ document.addEventListener('click',e=>{
  toggle(){if(run.start){stopTimer();run.last=-1;tick()}else startTick()},
  reset(){stopTimer();const saved=db.pending;modal('Reset timer?',`<p>Discard ${lengthText(saved.elapsed)} of unsaved time?</p><div class="actions">${btn('confirmreset','Reset timer','primary')}${btn('keep','Keep time')}</div>`)},
  keep(){begin(db.pending.free,db.pending.elapsed,true)},
- confirmreset(){delete db.pending;persist();run=null;train(activity)},
- finish(){stopTimer();const seconds=elapsed();run=null;log({title:activity===0&&db.pending.free?'SuperDeker stopwatch':lineup()[activity][0],type:lineup()[activity][3],seconds},true)},
+ confirmreset(){delete db.pending;persist();run=null;if(activity>=3)oldPlan();else train(activity)},
+ finish(){stopTimer();const seconds=elapsed(),plan=run.plan;run=null;if(plan){log({title:plan.name,type:plan.type,seconds},true);return}log({title:activity===0&&db.pending.free?'SuperDeker stopwatch':lineup()[activity][0],type:lineup()[activity][3],seconds},true)},
  log(){log()},edit(){log(db.entries.find(e=>e.id===value))},
  delete(){modal('Delete activity?',`<p>This removes one entry from this device.</p><div class="actions">${btn('remove:'+value,'Delete entry','primary')}${btn('close','Cancel')}</div>`)},
  remove(){db.entries=db.entries.filter(e=>e.id!==value);persist();close();notice('Entry removed')},
@@ -709,7 +833,13 @@ document.addEventListener('click',e=>{
 window.addEventListener('hashchange',()=>{if(box.open)close();page=location.hash==='#shots'?'Shots':location.hash==='#drills'?'Drills':'Today';render();scrollTo(0,0)})
 if(location.hash==='#drills')page='Drills'
 if(location.hash==='#shots')page='Shots'
+function openStationHash(){
+ const number=['#superdeker','#driveway','#pad'].indexOf(location.hash)
+ if(number>=0)station(number)
+}
+window.addEventListener('hashchange',openStationHash)
 render()
+openStationHash()
 if(typeof fetch==='function'&&location.protocol==='https:'){refreshWeekly();window.addEventListener('pageshow',e=>{if(e.persisted)refreshWeekly()})}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./worker.js').catch(()=>{})
 

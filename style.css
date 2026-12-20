@@ -141,3 +141,20 @@ nav{gap:clamp(15px,2.7vw,48px);margin-right:1%}nav button:not(:first-child):befo
 @media(max-width:760px){nav{gap:0}nav button{font-size:16px}}
 @media(max-width:540px){nav button{font-size:15px}nav .active:after{width:100%;left:0}.section h2{font-size:24px}.section .primary{font-size:16px;padding:12px}.strengthList{display:grid;grid-template-columns:1fr 1fr}.strengthList button{font-size:14px;padding:10px}.shotkeys .primary{font-size:16px}.film{gap:4px}.film strong{font-size:25px}}
 
+
+.practiceLinks {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0}
+.practiceLinks .secondary{background:var(--ice);border-color:#dbecfa;border-radius:14px;min-height:56px;font:700 24px Club,sans-serif}
+.practiceLinks .i {color:var(--pink)}
+.practiceLinks button:hover {border-color:var(--pink)}
+.moveList{margin-top:12px;display:grid;gap:9px}
+.moveItem {display:flex;align-items:center;gap:14px;text-align:left;padding:14px 12px;border:1px solid var(--line);border-radius:14px}
+.moveItem:hover{background:var(--ice)}
+.moveItem span{flex:1}
+.moveItem strong{font:700 24px Club,sans-serif}
+.moveItem small{font:400 16px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;display:block;margin:2px 0 0}
+.moveItem b{border-radius:50%;background:var(--navy);color:white;display:grid;place-items:center;min-width:34px;height:34px}
+.moveItem .i{color:var(--pink)}
+.routeMap{display:block;width:100%;margin:14px auto 4px}
+#padStats{border-top:1px solid var(--line);margin-top:12px;padding-top:6px}
+#padStats .actions{margin-top:6px}
+@media(max-width:620px){.practiceLinks{gap:6px;margin:12px 0}.practiceLinks .secondary{padding:8px 2px;flex-direction:column;gap:5px;font-size:19px;line-height:1.08}.moveItem{gap:9px;padding:10px}.moveItem small{font-size:15px}#padStats .secondary{font-size:14px;padding:6px 10px}}

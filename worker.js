@@ -1,5 +1,5 @@
 
-const cacheName='puck-club-v3',files=['./','./index.html','./style.css','./app.js','./lessons.js','./black.ttf','./bold.ttf','./icon.png','./puck.webp','./cones.webp','./board.webp','./ice.webp','./app.webmanifest']
+const cacheName='puck-club-v4',files=['./','./index.html','./style.css','./app.js','./lessons.js','./black.ttf','./bold.ttf','./icon.png','./puck.webp','./cones.webp','./board.webp','./ice.webp','./app.webmanifest']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('puck-club-v')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>clients.claim())))
 self.addEventListener('fetch',e=>{
