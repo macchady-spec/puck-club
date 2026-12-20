@@ -219,11 +219,19 @@ for(const row of moreClips.split('\n')){
 clips.push(['Coach Jeremy','FZqBSBpAsE0','Shooting','How to lift the puck','Look for the small change in blade angle at release.','At the rink with your coach, let the blade open just a little as you sweep through. Keep the finish low.'])
 const videoId=id=>vimeoCopies[id]||id
 const youtube=id=>!/^\d+$/.test(videoId(id))
-const available=id=>id!=='177725262'&&(!youtube(id)||db.yt)
+const written=new Set(['819944909','780800576','761229316','391396170','401421809','235536500','394341495','177725262'])
+const lengths=[71,69,18,12,44,59,64,86,80,183,73,99,46,55,48,33,38,21,30,43,43,28,38,39,97,81,73,155,76,32,17,24,18,37,46,42,56,33,26,12,31,12,9,11,14,21,46,9,30,0,0,0,99,23,0,42,0,0,0,19,266,8,6,8,23,46,4,391]
+const durations=new Map(clips.filter(c=>!youtube(c[1])&&c[1]!=='177725262').map((c,i)=>[c[1],lengths[i]]))
+clips.push(
+ ['Keet Health','212688412','Strength','Hockey stance squats','Watch the hips move back while both feet stay planted.','Bend your knees a little as if you were about to sit. Keep your heels down. Stand tall. Try four easy turns.'],
+ ['Keet Health','212772216','Strength','Steady shoulder reach','Watch how the body stays still when one hand lifts.','On hands and knees on a mat, reach one hand forward a little. Switch. Try three per side. Stop if your wrists hurt.'],
+ ['Keet Health','250671160','Strength','Slow leg slides','Notice the steady hips as the leg moves away.','Lie on your back with knees bent and both feet down. Slide one heel away a short way, then bring it back. Breathe and switch. Try three on each side.'],
+ ['Bow Valley Hockey','275137474','Strength','Wall squat','See how the wall supports the back.','With a grown-up, lean your back against a sturdy wall. Slide down a little, hold for three seconds and stand. Rest. Keep the bend small.'])
+const available=id=>!written.has(id)&&(!youtube(id)||db.yt)
 
 
 let skill='All skills',query='',mode='Videos',activeShelf=[]
-const previewList=()=>clips.filter(c=>!youtube(c[1])&&available(c[1]))
+const previewList=()=>clips.filter(c=>!youtube(c[1])&&available(c[1])).sort((a,b)=>Number(durations.has(a[1]))-Number(durations.has(b[1])))
 const categories=['All skills','Shooting','Strength','SuperDeker','Puck control','Passing','Skating','Game sense','Dryland']
 function drills(){
  const options=['Videos','Favourites','All lessons']
@@ -238,7 +246,7 @@ function catalogue(){
  activeShelf=clips.map((_,i)=>i).filter(i=>{
  const [coach,id,cat,title,cue,t]=clips[i]
  return (mode==='Videos'?available(id):mode==='Favourites'?db.favourites.includes(id):true)&&(skill==='All skills'||cat===skill)&&[coach,cat,title,cue,t].join(' ').toLowerCase().includes(term)
- }).sort((a,b)=>categories.indexOf(clips[a][2])-categories.indexOf(clips[b][2]))
+ }).sort((a,b)=>categories.indexOf(clips[a][2])-categories.indexOf(clips[b][2])||Number(clips[b][1]==='193789728')-Number(clips[a][1]==='193789728')||Number(available(clips[b][1]))-Number(available(clips[a][1])))
  const n=activeShelf.length
  return `<div class="section"><h3 aria-live="polite">${n} ${mode==='Videos'?'video':'lesson'}${n===1?'':'s'}</h3>${['SuperDeker','Dryland'].includes(skill)?btn('train:'+(skill==='Dryland'?1:0),'Guided routine','primary'):btn('nav:Shots','Shot practice '+icon('next'),'textbtn')}</div>
  ${!n?`<p class="panel">${mode==='Favourites'?'Save a favourite inside a drill, or try another skill.':'Try a different search or skill.'} ${btn('clear','Show all videos')}</p>`:''}
@@ -246,7 +254,7 @@ function catalogue(){
  const group=activeShelf.filter(i=>clips[i][2]===c)
  return group.length?`<section class="collection"><h3>${c} <span>${group.length}</span></h3><div class="grid">${group.map(i=>{
  const [coach,id,cat,title,cue]=clips[i]
- return btn('clip:'+i,`<span class="watch">${icon(available(id)?'play':'Playbook')}${available(id)?'Video':i<5?'Puck demo':id==='177725262'?'Playbook':'Parent guide'}${db.favourites.includes(id)?' ★':''}</span><strong>${title}</strong><span class="sub">${cue}</span><small>${coach}</small>`,'tile film')
+ return btn('clip:'+i,`<span class="watch">${icon(available(id)?'play':'Playbook')}${available(id)?(durations.get(id)?'Video · '+clock(durations.get(id)):'Video'):i<5?'Puck demo':id==='177725262'?'Playbook':written.has(id)?'Activity':'Parent guide'}${db.favourites.includes(id)?' ★':''}</span><strong>${title}</strong><span class="sub">${cue}</span><small>${coach}</small>`,'tile film')
  }).join('')}</div></section>`:''}).join('')}`
 }
 document.addEventListener('input',e=>{if(e.target.id==='lookup'){query=e.target.value;$('#catalogue').innerHTML=catalogue()}})
@@ -283,7 +291,7 @@ let selectedClip
 function clip(i){
  selectedClip=i
  const [coach,id,cat,title,cue,tryIt]=clips[i],fav=db.favourites.includes(id),yt=youtube(id)
- const info=id==='177725262'?btn('play:3',icon('play')+' Watch Break out wide','primary'):yt&&!db.yt?'<p>This coach’s YouTube lesson is in the parent guide. You can do the drill here without a video.</p>':`<p>Watch with a grown-up. ${yt?'YouTube':'Vimeo'} may show other content and links.</p>${btn('video',icon('play')+' Watch together','primary')}`
+ const info=id==='177725262'?btn('play:3',icon('play')+' Watch Break out wide','primary'):written.has(id)?'<p>Try the activity below with a grown-up. The original video is listed in the parent guide.</p>':yt&&!db.yt?'<p>This coach’s YouTube lesson is in the parent guide. You can do the drill here without a video.</p>':`<p>Watch with a grown-up. ${yt?'YouTube':'Vimeo'} may show other content and links.</p>${btn('video',icon('play')+' Watch together','primary')}`
  modal(title,`<span class="label">${cat} · ${coach}</span><h3 style="margin:12px 0">${cue}</h3><div id="player" class="panel">${i<5?puckDemo(i):""}${i<5&&!available(id)?"":info}</div><div class="tip"><b>Try it</b>${tryIt}</div>
  <small>Practise with a grown-up in a clear space. Use full gear and a coach on ice. Shoot only at a safe rink target. Stop if anything hurts.</small>
  <div class="actions">${btn('favourite',fav?'★ Saved':'☆ Save favourite')}${btn('cliplog','Log activity')}${cat==='Shooting'?btn('shotnav','Shot counter'):''}${['Dryland','SuperDeker'].includes(cat)?btn('train:'+(cat==='Dryland'?1:0),'Guided routine'):''}</div>`,true)
@@ -398,7 +406,7 @@ const liftSteps=[
  ['Catch and lift','Start with a soft catch','Ask a coach for a slow pass. Cushion it, pause and find the low window before you shoot. Try twice.','193795563'],
  ['Touch, touch, shoot','Set up the last touch','Make two soft taps. Leave the puck beside you, shift forward and release toward the low target. Stop if you lose balance.','193780310']
 ]
-const strengthIds=['401421809','226331667','391396170','429853609','394341495','290962076','409895928','235536500']
+const strengthIds=['212688412','226331667','212772216','429853609','250671160','290962076','409895928','275137474']
 let stepNo=0
 const resultNames={g:'Stayed low',l:'Lifted',t:'Hit window'}
 const shotCounts=s=>({total:s.length,lift:s.replace(/g/g,'').length,hits:s.split('t').length-1})
@@ -544,7 +552,7 @@ function tip(){
 }
 const labels=['Setup','Release','Finish']
 function photoUI(){
- $('#photos').innerHTML=`<div class="actions">${captures.length<3?btn('freeze','Save '+labels[captures.length].toLowerCase()+' frame','primary'):btn('sheet','Download review sheet','primary')}${captures.length?btn('unfreeze','Undo frame'):''}</div><div class="frames"></div><small>Only the saved sheet stays on this device after you close replay. No sound or file name is included.</small>`
+ $('#photos').innerHTML=`<div class="actions">${captures.length<3?btn('freeze','Save '+labels[captures.length].toLowerCase()+' frame','primary'):btn('sheet','Download review sheet','primary')}${captures.length?btn('unfreeze','Undo frame'):''}</div><div class="frames"></div><small>Closing replay clears these frames from the app. A downloaded sheet stays on your device. No sound or original file name is included.</small>`
  captures.forEach(c=>$('.frames').append(c))
 }
 function freeze(){
@@ -607,6 +615,7 @@ document.addEventListener('click',e=>{
  }
  handlers[action]?.()
 })
+window.addEventListener('hashchange',()=>{if(box.open)close();page=location.hash==='#shots'?'Shots':location.hash==='#drills'?'Drills':'Today';render();scrollTo(0,0)})
 if(location.hash==='#drills')page='Drills'
 if(location.hash==='#shots')page='Shots'
 render()
