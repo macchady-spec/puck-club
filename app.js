@@ -37,12 +37,173 @@ box.oncancel=e=>{e.preventDefault();close()}
 const logBtn=btn('log',icon('plus')+' Log activity','textbtn')
 const playToday=()=>db.entries.filter(e=>e.date<day()&&e.type==='Playbook').length%plays.length
 const lineup=()=>[['SuperDeker challenge','Puck control','puck','SuperDeker'],['Speed & balance','Dryland','cones','Dryland'],[plays[playToday()][0],'Playbook','board','Playbook']]
-const done=i=>db.entries.some(e=>e.date===day()&&e.type===lineup()[i][3]&&(i!==2||e.title===lineup()[2][0]))
+const done=i=>db.entries.some(e=>e.date===day()&&e.type===lineup()[i][3]&&(i!==2||e.title===lineup()[2][0]||e.title.startsWith('Game quiz ·')))
 const next=()=>lineup().findIndex((_,i)=>!done(i))
+// One outcome per shot. A dash marks an older shot or a quick count with no location.
+const netNames=['High left','High middle','High right','Left window','Middle window','Right window','Low left','Low middle','Low right']
+const zoneResult=z=>'llltttggg'[Number(z)]
+const shotRounds=entries=>entries.filter(e=>e.shots).sort((a,b)=>b.date.localeCompare(a.date))
+function focusFor(rounds){
+ const s=rounds.slice(0,6).map(r=>[...r.shots.slice(-6)].reverse().join('')).join('').slice(0,6)
+ const {total,lift,hits}=shotCounts(s)
+ if(total<3)return ['First lift','Sweep through the puck. Let the blade open a tiny bit near the end.',2]
+ if(lift*2<total)return ['Smooth sweep','Shift towards your front foot as the puck moves forward. Keep your finish low.',1]
+ if(hits*2<total)return ['Find the stripe','You’ve got lift. Look at the stripe first and finish pointing towards it.',3]
+ return ['Pick a side','Choose the left or right end of the stripe. Say your side before each gentle shot.',5]
+}
+function puckLine(s){
+ return `<div class="puckLine" aria-label="Recent results">${[...s.slice(-6)].map(k=>`<span class="dot-${k}" title="${resultNames[k]}" aria-label="${resultNames[k]}">${k==='t'?'★':k==='l'?'↗':'–'}</span>`).join('')}</div>`
+}
+function launchPad(){
+ const list=shotRounds(db.entries),[name,cue]=focusFor(list),s=shotString()
+ const logged=list.filter(e=>e.date===day()).map(e=>e.shots).join('')
+ const shots=shotCounts(logged)
+ return `<div class="launch">
+ <section class="mission">
+ <div class="bannerText"><span class="eyebrow">${icon('Shots')} ${s?'Open round':'Three-puck challenge'}</span>
+ <h2>${s?'Finish your round':name}</h2>
+ <p>${s?s.length+' counted · '+shotCounts(s).lift+' lifted. You can save whenever you’re ready.':cue}</p>
+ ${btn('challenge',icon('play')+(s?'Resume shots':'Try 3 shots'),'primary')}</div>
+ <div class="miniGoal">${netView('',false,true)}<span>${shots.total?shots.hits+' in the window today':'Aim just above the pad'}</span></div>
+ </section>
+ ${btn('quizStart',`<span class="eyebrow">${icon('Playbook')} Game sense</span><strong>What’s the play?</strong><span>Make 3 choices on the rink.</span><span class="quizIce">${rink(plays[playToday()][3][0].slice(0,8))}</span><span class="goQuiz">Play now ${icon('next')}</span>`,'playCall')}</div>`
+}
+function netView(zones,active=false,sample=false){
+ const n=Array(9).fill(0)
+ for(const z of zones)if(/[0-8]/.test(z))n[Number(z)]++
+ const total=n.reduce((a,b)=>a+b,0)
+ return `<div class="goalArt${sample?' mini':''}" ${sample?'aria-hidden="true"':'role="group" aria-label="Shot locations as seen by the shooter"'}>
+ <div class="netGrid">${netNames.map((label,i)=>{
+ const content=`<span>${sample?(i===4?'★':''):n[i]|| (active?'＋':'·')}</span>`
+ const attr=`aria-label="${label}, ${n[i]} shot${n[i]===1?'':'s'}"`
+ const c='sq '+(n[i]?'filled ':'')+(i>=6?'pads':i>=3?'stripe':'sky')
+ return active?btn('zone:'+i,content,c,attr):`<div class="${c}" ${attr}>${content}</div>`
+ }).join('')}</div></div>${sample?'':`<div class="keyMap"><span>High</span><span>Window</span><span>Pad</span><b>${total} mapped</b></div>`}`
+}
+function zonesOf(r){return r?.zones||'-'.repeat(r?.shots?.length||r?.sequence?.length||0)}
+function shotEntry(seconds){
+ const draft=db.draftShots
+ return {id:uid(),date:draft.date,type:'Shooting',shots:draft.sequence,zones:zonesOf(draft),seconds,title:'Pad-height practice',note:'',score:''}
+}
+function saveTap(k,z='-'){
+ const s=shotString(),zs=zonesOf(db.draftShots)
+ if(s&&db.draftShots.date!==day()&&k)return false
+ const sequence=k?s+k:s.slice(0,-1)
+ if(sequence)db.draftShots={date:db.draftShots?.date||day(),sequence,zones:k?zs+z:zs.slice(0,-1)}
+ else delete db.draftShots
+ persist()
+ return true
+}
+function challenge(){
+ if(shotString()&&db.draftShots.date!==day()){finishShots();return}
+ const [name,cue,step]=focusFor(shotRounds(db.entries))
+ modal(name,`<div class="shotBrief"><span class="eyebrow">Three-puck challenge</span><p>${cue}</p></div>
+ <div class="tip"><b>Set up together</b>Warm up first. Use a soft puck, shooting pad, empty net and backstop in a clear, closed space. Wear your helmet with cage and gloves. Mark a stripe just above an imaginary goalie pad. Keep the stick low.</div>
+ <p style="margin:12px 0">A grown-up stands safely out of the way and taps the net after each shot. Rest after three or stop sooner.</p>
+ <div class="actions">${btn('mapStart',icon('play')+' Open shot map','primary')}${btn('stage:'+step,'Show the drill')}</div>`)
+}
+function mapStart(){
+ if(shotString()&&db.draftShots.date!==day()){finishShots();return}
+ modal('Shot map','<div id="zoneBoard"></div>')
+ mapDraw()
+}
+function mapDraw(){
+ const s=shotString(),n=s.length,complete=n>=3&&n%3===0,zones=zonesOf(db.draftShots),stats=shotCounts(s)
+ $('#zoneBoard').innerHTML=`<div class="mapTop"><b aria-live="polite">${n} shot${n===1?'':'s'} · ${stats.lift} lifted · ${stats.hits} in window</b>${btn('mapUndo','Undo','textbtn',n?'':'disabled')}</div>
+ <p class="mapCue">${complete?'Take a break. Save your round when ready.':'Tap where it went in. Pink is the target.'}</p>
+ ${netView(zones,true)}
+ <div class="miss">${btn('outside:g','Missed, low')}${btn('outside:l','Missed, lifted')}</div>
+ <div class="mapTop">${n?puckLine(s):'<small>One tap per shot</small>'}${btn('finishshots','Save round','primary',n?'':'disabled')}</div>
+ <small role="status">${!storageOK?'Keep this tab open. Storage unavailable.':n?'Last shot · '+(netNames[zones.at(-1)]||resultNames[s.at(-1)])+(zones.includes('-')?' · '+(n-zones.replaceAll('-','').length)+' unmapped':''):'Hold the phone safely away from the net.'}</small>`
+}
+function markZone(k,z){
+ const active=document.activeElement?.dataset?.action
+ if(!saveTap(k,z)){finishShots();return}
+ if(k==='t')chime()
+ mapDraw()
+ if(active)$('#zoneBoard button[data-action="'+active+'"]')?.focus?.({preventScroll:true})
+}
+function recap(round){
+ const {lift,hits,total}=shotCounts(round.shots)
+ const [title,cue,step]=focusFor(shotRounds(db.entries))
+ modal(storageOK?'Round saved':'Saved for this visit',`<div class="roundResult"><span class="eyebrow">${total} shots · ${lift} lifted</span>
+ <h2>${hits?hits+' in the window!':lift?'You got lift!':'Practice counts!'}</h2>${puckLine(round.shots)}</div>
+ <div class="tip"><b>Next time · ${title}</b>${cue}</div><p style="margin-top:12px">Take a break. Which shot felt smoothest?</p>
+ <div class="actions">${btn('report','My progress','primary')}${btn('stage:'+step,'See the drill')}${btn('close','Done')}</div>`)
+}
+function historyPanel(entries){
+ const rounds=shotRounds(entries)
+ if(!rounds.length)return ''
+ const zones=rounds.map(zonesOf).join(''),count=zones.replaceAll('-','').length
+ const [title,cue]=focusFor(shotRounds(db.entries))
+ return `<section class="panel"><div class="history">
+ <div><h3>Where they went</h3>${netView(zones)}<small>${count?'Only taps on the net have a location.':'Tap the net in Shot map to add locations.'} ${zones.length===count?'':(zones.length-count)+(zones.length-count===1?' shot':' shots')+' without a location.'}</small></div>
+ <div><h3>Recent rounds</h3><small>Newest first · lift includes window hits</small>
+ ${rounds.slice(0,5).map(r=>{
+ const {total,lift,hits}=shotCounts(r.shots)
+ return `<div class="roundRow"><span>${r.date.slice(5).replace('-','/')}</span><div><div class="roundBar"><i style="width:${100*lift/total}%"></i><b style="width:${100*hits/total}%"></b></div>${lift}/${total} lifted · ${hits} in window</div></div>`
+ }).join('')}
+ <div class="tip"><b>Next practice · ${title}</b>${cue}<small>Based on up to six recent shots across all dates.</small></div></div></div></section>`
+}
+const patchData=[
+ ['First shift','Log an activity','play',e=>e.length>0],
+ ['Quick hands','Log SuperDeker time','Drills',e=>e.some(x=>x.type==='SuperDeker')],
+ ['Airborne','Lift one puck','next',e=>e.some(x=>/[lt]/.test(x.shots||''))],
+ ['On target','Hit the stripe','Shots',e=>e.some(x=>x.shots?.includes('t'))],
+ ['Game reader','Log a play or finish a quiz','Playbook',e=>e.some(x=>x.type==='Playbook')],
+ ['All-rounder','Log three activity types','layers',e=>new Set(e.map(x=>x.type)).size>=3]
+]
+function patches(){
+ const earned=patchData.map(p=>p[3](db.entries))
+ return `<section class="patchBox"><div class="section"><h3>My patches</h3><span>${earned.filter(Boolean).length} of ${earned.length} · All time</span></div>
+ <div class="patches">${patchData.map(([title,task,shape],i)=>`<div class="${earned[i]?'earned':''}"><div class="shield">${icon(shape)}</div><b>${title}</b><small>${earned[i]?'✓ Earned':task}</small></div>`).join('')}</div></section>`
+}
+let quiz
+function quizStart(){
+ const skip=db.entries.filter(e=>e.type==='Playbook'&&e.title.startsWith('Game quiz ·')).length*3
+ quiz={at:0,score:0,begin:Date.now(),order:[0,1,2].map(i=>(skip+i)%plays.length)}
+ quizView()
+}
+function quizView(){
+ const p=plays[quiz.order[quiz.at]]
+ const coords=p[3][0].slice(0,8)
+ if(quiz.order[quiz.at]===4){coords[4]=311;coords[5]=149}
+ modal('What’s the play?',`<div class="mapTop"><span class="eyebrow">Decision ${quiz.at+1} of 3</span>${btn('sayQuiz',icon('sound')+' Listen','textbtn')}</div>
+ ${rink(coords)}<div class="legend">${['You','Teammate','Opponent','Puck'].map((k,j)=>`<span style="--c:${colours[j]}">${k}</span>`).join('')}</div>
+ <h3>${p[4]}</h3><div id="choices">${p[5].map((a,i)=>btn('pick:'+i,a,'choice')).join('')}</div><div id="why" role="status"></div>`,true)
+}
+function sayQuiz(){
+ const p=plays[quiz.order[quiz.at]]
+ const content=quiz.answered?p[2]:[p[4],...p[5]].join('. ')
+ if(!window.speechSynthesis){$('#why').textContent='Read-aloud is unavailable on this device.';return}
+ speechSynthesis.cancel()
+ const voice=new SpeechSynthesisUtterance(content);voice.lang='en-CA';speechSynthesis.speak(voice)
+}
+function pick(i){
+ if(quiz.answered)return
+ quiz.answered=true
+ window.speechSynthesis?.cancel()
+ const p=plays[quiz.order[quiz.at]],right=i===p[6]
+ if(right){quiz.score++;chime()}
+ $('#choices').innerHTML=`<div class="tip"><b>${right?'Good read!':'Here’s the play'} · ${p[5][p[6]]}</b>${p[2]}</div>
+ <div class="actions">${btn('nextQuiz',quiz.at===2?'Finish quiz':'Next decision '+icon('next'),'primary')}</div>`
+}
+function nextQuiz(){
+ if(!quiz.answered)return
+ quiz.answered=false
+ if(++quiz.at<3){quizView();return}
+ const result=quiz.score+' out of 3'
+ const seconds=Math.min(300,Math.max(1,Math.round((Date.now()-quiz.begin)/1000)))
+ db.entries.unshift({id:uid(),date:day(),type:'Playbook',title:'Game quiz · '+result,seconds,score:'',note:quiz.order.map(j=>plays[j][0]).join(' · ')})
+ persist()
+ modal('Game reader',`<div class="roundResult"><span class="eyebrow">Good reads</span><h2>${result}</h2><p>${storageOK?'Your quiz is in Progress.':'Saved for this visit only.'} Watch any play again.</p></div>
+ <div class="moveList">${quiz.order.map(j=>btn('play:'+j,icon('play')+plays[j][0],'secondary')).join('')}</div><div class="actions">${btn('report','My progress','primary')}${btn('close','Done')}</div>`)
+}
+
 function today(){
  const n=next()
  return `<div class="hero"><h1>Quick hands<br><em>Fast feet</em></h1><div class="meta">${icon('clock')} 15 min <i></i>${icon('layers')} 3 activities</div>${btn('start',icon('play')+(n===-1?'Practice again':[0,1,2].some(done)?'Continue practice':'Start practice'),'primary')}</div>
- <div class="today">${practiceLinks()}<div class="section"><h2>Today’s lineup</h2>${logBtn}</div>
+ <div class="today">${launchPad()}${practiceLinks()}<div class="section"><h2>Today’s lineup</h2>${logBtn}</div>
  ${lineup().map(([title,sub,img],i)=>btn('train:'+i,`<img src="${img}.webp" alt=""><span class="info"><strong>${title}</strong><span class="label" data-min="5 min">${sub}${done(i)?' · Done':''}</span></span><span class="duration">${icon('clock')} 5 min</span><span class="circle">${icon(done(i)?'check':'play')}</span>`,'row '+(done(i)?'done':''))).join('')}
  ${n===-1?'<div class="tip center"><b>Lineup complete!</b>Tell someone one move you want to try next game.</div>':''}</div>`
 }
@@ -243,7 +404,7 @@ function rink(coords,end){
 }
 let which=0,frame=0
 function playbook(){
- return `<div class="section"><h2>Playbook</h2>${logBtn}</div><p>Follow the pink player. Watch the puck, then decide what you’d do.</p><br><div class="grid">${plays.map(([name,tag,tip,steps],i)=>btn('play:'+i,`${rink(steps[0].slice(0,8),steps[1])}<span class="label">${tag} · ${steps.length} steps</span><strong>${name}</strong><span class="sub">${tip}</span>`,'tile')).join('')}</div>`
+ return `<div class="section"><h2>Playbook</h2>${btn('quizStart','Play the quiz','primary')}</div><p>Follow the pink player. Watch the puck, then decide what you’d do.</p><br><div class="grid">${plays.map(([name,tag,tip,steps],i)=>btn('play:'+i,`${rink(steps[0].slice(0,8),steps[1])}<span class="label">${tag} · ${steps.length} steps</span><strong>${name}</strong><span class="sub">${tip}</span>`,'tile')).join('')}</div>`
 }
 function openPlay(i){
  which=i;activity=2
@@ -554,7 +715,7 @@ function log(entry={},timed=false){
  if(original)db.entries=db.entries.map(e=>e.id===id?item:e)
  else db.entries.unshift(item)
  if(timed&&activity>=3&&roundPlan(activity).k===2&&shotString()&&db.draftShots.date===day()){
- db.entries.unshift({id:uid(),date:day(),type:'Shooting',shots:shotString(),seconds:0,title:'Pad-height practice',note:'',score:''})
+ db.entries.unshift(shotEntry(0))
  delete db.draftShots
  }
  if(timed)delete db.pending
@@ -575,7 +736,7 @@ function progress(){
  const sd=list.filter(e=>e.type==='SuperDeker'),scores=sd.filter(e=>e.score!=='').map(e=>Number(e.score))
  return `<div class="section"><h2>My progress</h2>${logBtn}</div><div class="chips">${[['7','Last 7 days'],['30','Last 30 days'],['all','All time']].map(([k,label])=>btn('filter:'+k,label,'chip '+(filter===k?'active':''))).join('')}</div>
  <div class="stats">${[[lengthText(sum(sd)),'SuperDeker'],[scores.length?Math.max(...scores):'–','Best round'],[lengthText(sum(list.filter(e=>['Dryland','Fitness'].includes(e.type)))),'Dryland & fitness'],[lengthText(sum(list)),'All activities']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>
- ${shotSummary(list)}<div class="panel"><h3>Last 7 days · all activities</h3><div class="chart">${days.map(d=>`<span>${d.seconds?d.seconds<60?d.seconds+'s':Math.round(d.seconds/60)+'m':'–'}<i style="height:${105*d.seconds/max}px;${d.seconds?'':'background:#dbe2eb'}"></i>${d.name}</span>`).join('')}</div></div>
+ ${shotSummary(list)}${historyPanel(list)}${patches()}<div class="panel"><h3>Last 7 days · all activities</h3><div class="chart">${days.map(d=>`<span>${d.seconds?d.seconds<60?d.seconds+'s':Math.round(d.seconds/60)+'m':'–'}<i style="height:${105*d.seconds/max}px;${d.seconds?'':'background:#dbe2eb'}"></i>${d.name}</span>`).join('')}</div></div>
  <div class="section"><h3>Activity log · ${list.length}</h3>${btn('download','Back up log')}</div>
  ${list.map(e=>`<div class="entry"><div><b>${esc(e.title)}</b><small>${esc(e.date)} · ${esc(e.type)}${e.score!==''?' · Score '+esc(e.score):''}</small>${e.shots?`<p>${e.shots.length} shots · ${shotCounts(e.shots).lift} lifted · ${shotCounts(e.shots).hits} in window</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}</div><b style="margin-left:auto">${e.seconds?lengthText(e.seconds):''}</b>${e.shots?btn('delete:'+e.id,'Delete'):btn('edit:'+e.id,'Edit')}</div>`).join('')||'<p class="panel">Nothing logged in this period. Try a drill or add an activity you’ve already done.</p>'}
  <small>Only saved in this browser. Use a backup to move your log to a new device.</small>`
@@ -596,10 +757,11 @@ function restore(){
  if(data.puckClub!==1||!Array.isArray(data.entries))throw Error()
  const ids=new Set(db.entries.map(e=>e.id)),add=[]
  for(const v of data.entries){
- const {id,type,title,note,score,date,seconds,shots}=v
+ const {id,type,title,note,score,date,seconds,shots,zones}=v
+ if(zones!==undefined&&(typeof zones!=='string'||typeof shots!=='string'||shots.length!==zones.length||!/^[0-8-]+$/.test(zones)||[...zones].some((z,i)=>z!=='-'&&zoneResult(z)!==shots[i])))throw Error()
  if(shots!==undefined&&(type!=='Shooting'||typeof shots!=='string'||!/^[glt]+$/.test(shots)))throw Error()
  if(![id,title,note,score,date].every(x=>typeof x==='string')||!/^[a-z0-9]{1,40}$/.test(id)||!types.includes(type)||!Number.isInteger(seconds)||seconds<(shots?0:1)||seconds>86400||title.length>70||note.length>130||!/^\d{0,4}$/.test(score)||!/^\d{4}-\d\d-\d\d$/.test(date)||day(new Date(date+'T12:00:00'))!==date||date>day())throw Error()
- if(!ids.has(id)){ids.add(id);add.push({id,type,title,note,score,date,seconds,shots})}
+ if(!ids.has(id)){ids.add(id);add.push({id,type,title,note,score,date,seconds,shots,zones})}
  }
  db.entries.push(...add);persist();close();notice(add.length+' activities added')
  }catch{$('#result').textContent='Choose an unedited Puck Club backup under 5 MB.'}
@@ -626,7 +788,7 @@ function shotStats(s){
 }
 function shotSummary(entries){
  const all=entries.map(e=>e.shots||'').join('')
- return `<section class="panel"><h3>Shot practice</h3>${shotStats(all)}<small>${all?Math.round(shotCounts(all).lift/all.length*100)+'% lifted · ':''}Window hits count as lifted shots.</small>${btn('nav:Shots','Open shot counter '+icon('next'),'textbtn')}</section>`
+ return `<section class="panel"><h3>Shot practice</h3>${shotStats(all)}<small>${all?Math.round(shotCounts(all).lift/all.length*100)+'% lifted · ':''}Window hits count as lifted shots.</small>${btn('shotnav','Open shot counter '+icon('next'),'textbtn')}</section>`
 }
 function stepPanel(){
  const [title,cue,how,id]=liftSteps[stepNo]
@@ -636,6 +798,7 @@ function stepPanel(){
 }
 function shots(){
  return `<div class="section"><h2>Lift it over the pad</h2>${btn('review','Review a clip','primary')}</div>
+ <div class="shotLaunch">${btn('challenge',icon('Shots')+(shotString()?'Resume shot map':'Try 3 shots'),'primary')}${btn('shotnav','Quick counter')}${btn('station:2','Pad drills')}</div>
  <div class="shotguide"><div class="target"><svg viewBox="0 0 320 166" role="img" aria-label="A low pink target just above an imaginary goalie pad in an empty net">
  <defs><pattern id="net" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M0 12L12 0" stroke="#b6d4e5" fill="none"/></pattern></defs>
  <rect x="29" y="12" width="262" height="142" rx="7" fill="url(#net)"/><path d="M26 154V21Q26 10 37 10H283Q294 10 294 21V154" fill="none" stroke="#dd2651" stroke-width="8"/><path d="M6 153H314" stroke="#89bace" stroke-width="3"/>
@@ -658,28 +821,28 @@ function counter(){
  <div class="shotkeys">${Object.entries(resultNames).map(([k,n])=>btn('count:'+k,'+ '+n,'primary')).join('')}</div>
  <small>${s?'Last shot · '+resultNames[s.at(-1)]+' · '+db.draftShots.date:'This round saves on this device as you go.'}</small>
  ${s?`<p class="tip">${s.length%3===0?'Rest a moment. ':''}${s.endsWith('t')?'That’s the window! Try to repeat the same smooth finish.':s.endsWith('l')?'You got lift. Look at the tape first and point your blade there.':'Try a slow sweep. Let the blade open just a little near the end.'}</p>`:''}
- <div class="actions">${btn('finishshots','Save round','primary',s?'':'disabled')}${btn('review','Review a clip')}${btn('showcounts','Progress')}</div></section>`
+ <div class="actions">${btn('finishshots','Save round','primary',s?'':'disabled')}${btn('mapStart','Shot map')}${btn('review','Review a clip')}${btn('showcounts','Progress')}</div></section>`
 }
 function addShot(k){
  if(run?.plan&&shotString()&&db.draftShots.date!==day())return
  if(k&&db.draftShots?.date&&db.draftShots.date!==day()&&shotString()){
  modal('Previous round',`<p>Save your previous round before starting today’s shots.</p>${btn('finishshots','Save round','primary')}`);return
  }
- const sequence=k?shotString()+k:shotString().slice(0,-1)
- db.draftShots={sequence,date:db.draftShots?.date||day()}
- if(!sequence)delete db.draftShots
- persist();if($('#padStats'))$('#padStats').innerHTML=padStats();else $('#counter').innerHTML=counter()
+ saveTap(k)
+ if($('#padStats'))$('#padStats').innerHTML=padStats();else $('#counter').innerHTML=counter()
 }
 function finishShots(){
  const s=shotString()
  if(!s)return
- modal('Save shot round',`${shotStats(s)}<p>Saving to Progress for ${db.draftShots.date}.</p><label>Practice minutes (optional)<input id="roundtime" type="number" min="0" max="1440" placeholder="0" inputmode="numeric"></label><p role="alert" id="err"></p><div class="actions">${btn('commitshots','Save to progress','primary')}${btn('close','Keep counting')}</div>`)
+ const back=$('#zoneBoard')&&box.open&&db.draftShots.date===day()?'mapStart':'close'
+ modal('Save shot round',`${shotStats(s)}<p>Saving to Progress for ${db.draftShots.date}.</p><label>Practice minutes (optional)<input id="roundtime" type="number" min="0" max="1440" placeholder="0" inputmode="numeric"></label><p role="alert" id="err"></p><div class="actions">${btn('commitshots','Save to progress','primary')}${btn(back,'Keep counting')}</div>`)
 }
 function commitShots(){
  const seconds=Number($('#roundtime').value)*60
  if(!shotString()||!$('#roundtime').checkValidity()||!Number.isInteger(seconds)||seconds<0||seconds>86400){$('#err').textContent='Enter whole minutes or leave this blank.';return}
- db.entries.unshift({id:uid(),date:db.draftShots.date,type:'Shooting',shots:shotString(),seconds,title:'Pad-height practice',note:'',score:''})
- delete db.draftShots;persist();close();notice(storageOK?'Shot round saved in Progress':'Saved for this tab only')
+ const round=shotEntry(seconds)
+ db.entries.unshift(round)
+ delete db.draftShots;persist();close();recap(round)
 }
 function goShots(){close();page='Shots';render();scrollTo(0,0)}
 function setStage(i){stepNo=i;goShots()}
@@ -790,6 +953,8 @@ document.addEventListener('click',e=>{
  const handlers={
  nav(){page=value;render();scrollTo(0,0)},
  close,settings,download,import:restore,
+ challenge,mapStart,zone(){markZone(zoneResult(value),value)},outside(){markZone(value)},mapUndo(){markZone('')},
+ report(){page='Progress';filter='all';close();scrollTo(0,0)},quizStart,pick(){pick(i)},nextQuiz,sayQuiz,
  station(){station(i)},series(){station(circuits[i][0],i)},detail(){detail(i)},motion:toggleMotion,circuit(){startCircuit(i)},replace(){startCircuit(i,true)},resumeOld,returnRound:resumeOld,
  padCount(){addShot(value)},padUndo(){addShot('')},
  boardVideos(){close();page='Drills';mode='Videos';query='';skill='SuperDeker';render();scrollTo(0,0)},
@@ -830,12 +995,14 @@ document.addEventListener('click',e=>{
  }
  handlers[action]?.()
 })
-window.addEventListener('hashchange',()=>{if(box.open)close();page=location.hash==='#shots'?'Shots':location.hash==='#drills'?'Drills':'Today';render();scrollTo(0,0)})
-if(location.hash==='#drills')page='Drills'
-if(location.hash==='#shots')page='Shots'
+window.addEventListener('hashchange',()=>{if(box.open)close();page=routePage();render();scrollTo(0,0)})
+function routePage(){return ({'#drills':'Drills','#shots':'Shots','#playbook':'Playbook','#progress':'Progress','#map':'Shots','#quiz':'Playbook'})[location.hash]||'Today'}
+page=routePage()
 function openStationHash(){
  const number=['#superdeker','#driveway','#pad'].indexOf(location.hash)
  if(number>=0)station(number)
+ if(location.hash==='#map')challenge()
+ if(location.hash==='#quiz')quizStart()
 }
 window.addEventListener('hashchange',openStationHash)
 render()

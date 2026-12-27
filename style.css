@@ -158,3 +158,64 @@ nav{gap:clamp(15px,2.7vw,48px);margin-right:1%}nav button:not(:first-child):befo
 #padStats{border-top:1px solid var(--line);margin-top:12px;padding-top:6px}
 #padStats .actions{margin-top:6px}
 @media(max-width:620px){.practiceLinks{gap:6px;margin:12px 0}.practiceLinks .secondary{padding:8px 2px;flex-direction:column;gap:5px;font-size:19px;line-height:1.08}.moveItem{gap:9px;padding:10px}.moveItem small{font-size:15px}#padStats .secondary{font-size:14px;padding:6px 10px}}
+.launch{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;margin-top:16px}
+.mission,.playCall,.roundResult,.shotBrief{border-radius:21px;overflow:hidden;padding:clamp(16px,2vw,28px)}
+.mission{display:grid;align-items:center;grid-template-columns:1.25fr 1fr;gap:5%;background:radial-gradient(ellipse at 89% 15%,#19578e,transparent 65%),#091d45;color:white}
+.eyebrow,.goQuiz{display:flex;gap:7px;align-items:center;font:700 18px/1.05 Club,Impact,sans-serif;text-transform:uppercase;letter-spacing:.055em}
+.mission .eyebrow{color:#95e2ff}
+.mission h2,.playCall strong,.roundResult h2{font:900 clamp(32px,3.15vw,44px)/.98 Club,Impact,sans-serif;display:block;margin:11px 0 7px}
+.mission p{font-size:16px;line-height:1.4;color:#e1f2ff;margin:0 0 15px}
+.miniGoal{text-align:center;transform:rotate(-4deg)}
+.miniGoal span{color:white;font:700 17px Club,sans-serif}
+.playCall{background:#ebf7ff;display:grid;grid-template-columns:1fr 32%;text-align:left;align-content:center;font-size:16px;font-weight:500;gap:0 14px}
+.playCall strong,.playCall .eyebrow{grid-column:1/-1}
+.quizIce{grid-area:3/2/5/3;align-self:center;transform:rotate(6deg) scale(1.15)}
+.goQuiz{margin-top:15px;color:#b1003b}
+.playCall:hover{background:#d9f1ff}
+.shotLaunch,.mapTop,.miss{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.shotLaunch{margin-bottom:16px}
+.miss>*{flex:1;padding:7px 5px}
+.mapTop{justify-content:space-between;margin:8px 0}
+.mapTop b{font-size:16px}
+.mapCue{font-size:16px;margin-bottom:9px}
+.goalArt{position:relative;isolation:isolate;margin:14px auto 8px;width:94%;max-width:470px;aspect-ratio:2/1.09;border:8px solid #da2145;border-bottom:0;border-radius:18px 18px 2px 2px;box-shadow:inset 0 4px 0 #ac1532,0 6px 0 #aec8dc;overflow:hidden;background:#fff}
+.netGrid{height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1.4fr 1fr 1fr;gap:2px;min-height:157px;background:repeating-linear-gradient(45deg,#bcdaeb88 0 1px,transparent 1px 11px),repeating-linear-gradient(-45deg,#bcdaeb88 0 1px,transparent 1px 11px)}
+.goalArt.mini{border-width:6px;aspect-ratio:1.75;margin:4px auto 13px}
+.mini .netGrid{min-height:0}
+.sq{display:grid;place-items:center;min-height:0;font-weight:700;color:#416182;line-height:1;padding:0}
+.sq.stripe{background:#e70054ec;color:white}
+.sq.pads{background:repeating-linear-gradient(0deg,#273759 0 8px,#21314e 8px 10px);color:white}
+.sq span{font-size:20px;color:inherit;min-width:1.5em;line-height:1.5;text-align:center;border-radius:50%}
+.sq.filled span{background:#05122f;color:white;box-shadow:0 0 0 2px white}
+button.sq:active{box-shadow:inset 0 0 0 5px #ffde77}
+.sq:focus-visible{outline-offset:-4px;outline-color:#ffc642}
+.keyMap{display:flex;gap:11px;align-items:center;font-size:13px;color:#364762;margin:14px 0}
+.keyMap b{margin-left:auto}
+.keyMap span:before{content:'';display:inline-block;border-radius:4px;background:#badced;width:10px;height:10px;margin-right:4px}
+.keyMap span:nth-child(2):before{background:var(--pink)}
+.keyMap span:nth-child(3):before{background:#243353}
+.puckLine{display:flex;gap:4px;margin:8px 0}
+.puckLine span{display:grid;place-items:center;width:25px;height:25px;color:white;border-radius:50%;font-weight:bold}
+.dot-g{background:#273759}.dot-l{background:#1668ae}.dot-t{background:#da0050}
+.roundResult,.shotBrief{background:#e9f7ff}
+.shotBrief p{margin-top:9px}
+.roundResult .eyebrow,.shotBrief .eyebrow{color:#006696}
+.history{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.roundRow{display:flex;align-items:center;gap:18px;margin-top:12px;font-size:14px}
+.roundRow>div{flex:1}
+.roundRow>span{font-weight:700}
+.roundBar{height:11px;position:relative;border-radius:8px;background:#dbe5f1;overflow:hidden;margin-bottom:3px}
+.roundBar i,.roundBar b{position:absolute;inset:0;background:#1984c3}
+.roundBar b{background:var(--pink)}
+.patchBox{margin:24px 0}
+.patches{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.patches>div{text-align:center;background:#f4f7fb;border-radius:15px;padding:12px 5px;font-size:15px}
+.patches .earned{background:#eef9ff}
+.patches small{display:block;font-size:13px;line-height:1.25}
+.shield{display:grid;place-items:center;margin:0 auto 6px;clip-path:polygon(50% 0,100% 15%,94% 72%,50% 100%,6% 72%,0 15%);background:#d6e2ec;width:52px;height:55px;font-size:23px;color:#59728b}
+.earned .shield{color:white;background:linear-gradient(145deg,#0b6798 0 46%,#15335f 46% 64%,#de0051 64% 75%,#142b52 75%)}
+.choice{display:block;width:100%;border-radius:14px;background:#edf7ff;text-align:left;padding:14px;margin-top:11px}
+.choice:hover{background:#d4edff}
+@media(max-width:930px){.launch{grid-template-columns:1fr}.playCall{grid-template-columns:1fr 25%}.quizIce{grid-area:1/2/5/3;transform:rotate(4deg)}.playCall strong,.playCall .eyebrow{grid-column:1}.patches{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:690px){.launch{gap:10px;margin-top:12px}.history{grid-template-columns:1fr}.mission{grid-template-columns:1.65fr 1fr;gap:8px}.miniGoal span{font-size:15px}.mini .sq span{font-size:14px}.mission p{font-size:15px}.eyebrow{font-size:16px}.playCall{grid-template-columns:1fr 29%;font-size:15px}.playCall strong{margin:6px 0;font-size:28px}.goQuiz{margin-top:8px;font-size:16px}.goalArt{width:100%}.patchBox .section{flex-wrap:wrap}.patches{gap:6px}.mapTop b{font-size:14px}.shotLaunch .secondary{padding:7px 10px}.shotLaunch .primary{font-size:18px}.playCall,.mission{border-radius:17px}.mission h2{font-size:29px}.miniGoal .goalArt{border-width:4px;border-radius:9px 9px 0 0}}
+@media(max-width:360px){.mapTop{gap:4px}.mapTop b{font-size:13px}.mapTop .primary{font-size:16px}.miniGoal{display:none}.mission{display:block}.goalArt:not(.mini){aspect-ratio:auto;height:170px}.keyMap{gap:6px}}
