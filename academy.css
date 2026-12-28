@@ -1,0 +1,77 @@
+nav{margin-right:1%;gap:clamp(14px,2.8vw,46px)}
+nav button:not(:first-child):before{left:-1.4vw}
+.customize,.miniCard,.clubBanner,.gradeAc{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.customize{margin:14px 0}
+.customize .primary{background:var(--navy);padding-inline:22px}
+.miniCard{font:900 22px/1 Club;text-align:left;gap:7px}
+.miniCard small{font:700 16px Club;color:#3c5378}
+.shirtAc{width:50px;flex:none;filter:drop-shadow(0 2px 3px #071a4040)}
+.clubBanner{position:relative;justify-content:flex-start;gap:24px;padding:25px;background:linear-gradient(116deg,#081335 18%,#164578 82%,#206599);color:white;border-radius:22px;margin:0 auto 18px;overflow:hidden}
+.clubBanner:after{content:'';position:absolute;right:-30px;top:-52px;bottom:-52px;width:70px;transform:rotate(22deg);border-left:9px solid #fff2;box-shadow:-12px 0 #efffff11,-26px 0 #efffff11}
+.clubBanner .shirtAc{width:clamp(82px,14vw,150px)}
+.clubBanner h2{font-size:clamp(28px,4.8vw,58px);margin:5px 0}
+.clubBanner .eyebrow{color:#96eaff}
+.clubBanner.tier8,.clubBanner.tier9{background:linear-gradient(130deg,#1d1446,#147774 50%,#4a408e)}
+.academyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;padding:10px 0 44px}
+.acTile{display:flex;flex-direction:column;align-items:start;text-align:left;justify-content:flex-start;background:linear-gradient(115deg,#eaf7ff,#f6faff);border:1px solid #d6e5f4;padding:18px;border-radius:18px}
+.acTile span{display:grid;place-items:center;background:white;color:var(--pink);font-size:24px;width:46px;height:46px;border-radius:13px}
+.acTile strong{font:900 29px/1.1 Club}
+.acTile small{font-size:16px;font-weight:400}
+.acTile:hover,.acTile:focus-visible{border-color:#487eab;box-shadow:0 3px 9px #35699a22}
+.acTile:first-child,.acTile:nth-child(6){background:var(--navy);color:white}
+.acTile:first-child small,.acTile:nth-child(6) small{color:#cbe5ff}
+.filterAc{border:1px solid var(--line);border-radius:14px;padding:10px 15px}
+.filterGrid,.poseGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.filterGrid label{min-width:0}
+.poseGrid{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr))}
+.poseGrid figure{margin:0}
+.poseGrid canvas{width:100%;border-radius:10px}
+.poseGrid figcaption{font-size:15px}
+#poseResults h3,.printAc h3{margin-top:14px}
+dialog .actions,.poseAc p{margin:12px 0}
+dialog .actions button{max-width:100%}
+dialog [hidden]{display:none!important}
+dialog .tip{overflow-wrap:anywhere}
+.acTimer,.goalPlay{text-align:center}
+.acTimer .actions,.goalPlay .actions{justify-content:center}
+.acTimer .routeMap,.acTimer .rink{max-height:25vh;margin:12px auto}
+.acTimer h3,.goalPlay h3{font-size:32px}
+.acTimer .time{margin:12px 0}
+#shoutAc{font:900 36px Club;color:var(--pink);display:block}
+.goalieAc{background:linear-gradient(#dcefff,white);border-radius:16px;width:100%;max-height:38vh}
+.iceAc{position:relative;margin:12px 0}
+.iceAc .rink{display:block;width:100%;margin:0}
+.pinAc{position:absolute;transform:translate(-50%,-50%);color:white;background:#00745f;border:3px solid white;box-shadow:0 0 0 2px #00745f;border-radius:50%;width:clamp(33px,7vw,48px);aspect-ratio:1;min-height:0;font-weight:900}
+.dyeAc{width:44px;height:44px;border-radius:50%;border:4px solid white;box-shadow:0 0 0 1px var(--line)}
+.dyeAc:disabled:after{content:'◆';color:white}
+.gradeAc{padding:9px 0;border-bottom:1px solid var(--line)}
+.gradeAc span{color:#045d54;font-weight:700}
+.gradeAc+h3{margin-top:20px}
+.outdoorAc dialog button,.outdoorAc .primary,.outdoorAc .secondary{min-height:57px;font-size:1.22em}
+.outdoorAc dialog .pinAc{min-height:0}
+.outdoorAc dialog p{font-size:1.18em;font-weight:600}
+.outdoorAc small{color:#263854}
+.outdoorAc .clubBanner small,.outdoorAc .mission small,.outdoorAc .acTile:first-child small,.outdoorAc .acTile:nth-child(6) small{color:white}
+@media(max-width:1080px){nav{gap:16px;margin:0}nav button{font-size:19px}nav button:before{display:none}}
+@media(max-width:910px){header{height:auto;flex-wrap:wrap;padding:10px 0 13px}nav{order:3;width:100%;justify-content:space-around;gap:0;height:52px}nav button{font-size:18px;gap:5px;flex-direction:column}}
+@media(max-width:540px){nav button{font-size:clamp(13px,4vw,17px);gap:5px;min-height:46px}.clubBanner{gap:10px;padding:16px}.clubBanner .eyebrow{font-size:14px}.clubBanner p{font-size:14px}.customize{gap:4px}.customize .primary{font-size:19px;padding:8px 13px}.miniCard{font-size:18px;gap:4px}.miniCard small{font-size:14px}.miniCard .shirtAc{width:38px}.academyGrid{grid-template-columns:1fr 1fr;gap:8px}.acTile{padding:13px 10px;gap:7px}.acTile strong{font-size:23px}.acTile small{font-size:14px}.filterGrid{grid-template-columns:1fr}.gradeAc{font-size:14px}.poseGrid{grid-template-columns:1fr}.acTimer .time{font-size:64px}}
+@media(max-width:365px){.miniCard .shirtAc{display:none}.customize .primary{font-size:17px}.acTile strong{font-size:20px}}
+@media print{body:has(dialog[open]){overflow:visible}body>*:not(dialog),dialog>*:not(.printAc){display:none!important}dialog[open]{display:block;position:static;overflow:visible;width:100%;max-height:none;padding:0}dialog::backdrop{background:white}dialog li{break-inside:avoid}dialog p,dialog li{font-size:12pt}}
+.clubBanner p,.clubBanner b{color:#edf8ff}
+.iceAc .rink{max-height:none}
+.pinAc,.outdoorAc dialog .pinAc{border:2px dashed #00745f;background:transparent;box-shadow:0 0 0 1px white;min-height:0}
+.pinAc span{position:absolute;top:-10px;left:-10px;width:22px;height:22px;line-height:22px;background:#00745f;border-radius:50%;color:white;font-size:14px}
+.poseAc{scroll-margin-top:25px}
+.shotPair{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.shotPair .poseGrid{display:block}
+.shotPair figure{margin-bottom:14px}
+.shotPair>div{min-width:0}
+.shotPair small{font-size:13px}
+.acGear{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.acGear span{display:inline-flex;align-items:center;gap:6px;background:var(--ice);padding:5px 9px;border-radius:12px;font-weight:700;font-size:14px}
+.acGear svg{width:36px;height:36px}
+.acHubLinks{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.acHubLinks .secondary{flex:auto}
+#voiceMsg{display:block}
+@media(max-width:410px){.customize>.primary{font-size:17px}.miniCard small{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.goalieAc animateTransform,.routeMap animateMotion{display:none}}

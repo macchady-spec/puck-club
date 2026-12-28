@@ -19,13 +19,13 @@ const esc=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&a
 const pad=n=>String(n).padStart(2,'0'), day=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const clock=s=>`${pad(Math.floor(s/60))}:${pad(s%60)}`
 const lengthText=s=>[s>=60?Math.floor(s/60)+' min':'',s%60?s%60+' sec':''].filter(Boolean).join(' ')||'0 min'
-const key='puckClub.1', types=['SuperDeker','Dryland','Playbook','Team practice','Game','Skating','Stickhandling','Fitness','Shooting','Street hockey','Shooting pad','Other']
+const key=window.Academy?.key||'puckClub.1', types=['SuperDeker','Dryland','Playbook','Team practice','Game','Skating','Stickhandling','Fitness','Shooting','Street hockey','Shooting pad','Other']
 let db={entries:[],sounds:true,favourites:[]},storageOK=true
 try{Object.assign(db,JSON.parse(localStorage.getItem(key)));localStorage.setItem(key,JSON.stringify(db))}catch{storageOK=false}
-function persist(){try{localStorage.setItem(key,JSON.stringify(db));storageOK=true}catch{storageOK=false}}
+function persist(){try{window.Academy?.snapshot();localStorage.setItem(key,JSON.stringify(db));storageOK=true}catch{storageOK=false}}
 let page='Today',category='All',filter='7',noticeId,interval,anim,activity,run,queued=false,awake,sound,videoAccess=false
 function notice(t){$('#notice').textContent=t;clearTimeout(noticeId);noticeId=setTimeout(()=>$('#notice').textContent='',3700)}
-function halt(){releaseVideo();clearInterval(interval);cancelAnimationFrame(anim);if(window.speechSynthesis) speechSynthesis.cancel();awake?.release().catch(()=>{});awake=null}
+function halt(){window.Academy?.stop();releaseVideo();clearInterval(interval);cancelAnimationFrame(anim);if(window.speechSynthesis) speechSynthesis.cancel();awake?.release().catch(()=>{});awake=null}
 function close(){if(run?.start)stopTimer();halt();box.close();box.innerHTML='';run=null;queued=false;render()}
 function modal(title,body,wide=false){
  halt();box.className=wide?'wide':''
@@ -126,7 +126,7 @@ function markZone(k,z){
 function recap(round){
  const {lift,hits,total}=shotCounts(round.shots)
  const [title,cue,step]=focusFor(shotRounds(db.entries))
- modal(storageOK?'Round saved':'Saved for this visit',`<div class="roundResult"><span class="eyebrow">${total} shots · ${lift} lifted</span>
+ modal(storageOK?'Round saved':'Saved for this visit',`<div class="roundResult"><span class="eyebrow">${total} shot${total===1?'':'s'} · ${lift} lifted</span>
  <h2>${hits?hits+' in the window!':lift?'You got lift!':'Practice counts!'}</h2>${puckLine(round.shots)}</div>
  <div class="tip"><b>Next time · ${title}</b>${cue}</div><p style="margin-top:12px">Take a break. Which shot felt smoothest?</p>
  <div class="actions">${btn('report','My progress','primary')}${btn('stage:'+step,'See the drill')}${btn('close','Done')}</div>`)
@@ -200,16 +200,18 @@ function nextQuiz(){
  <div class="moveList">${quiz.order.map(j=>btn('play:'+j,icon('play')+plays[j][0],'secondary')).join('')}</div><div class="actions">${btn('report','My progress','primary')}${btn('close','Done')}</div>`)
 }
 
+const extra=(k,...v)=>window.Academy?.[k]?.(...v)||''
 function today(){
  const n=next()
  return `<div class="hero"><h1>Quick hands<br><em>Fast feet</em></h1><div class="meta">${icon('clock')} 15 min <i></i>${icon('layers')} 3 activities</div>${btn('start',icon('play')+(n===-1?'Practice again':[0,1,2].some(done)?'Continue practice':'Start practice'),'primary')}</div>
- <div class="today">${launchPad()}${practiceLinks()}<div class="section"><h2>Today’s lineup</h2>${logBtn}</div>
+ <div class="today">${extra("home")}${launchPad()}${practiceLinks()}<div class="section"><h2>Today’s lineup</h2>${logBtn}</div>
  ${lineup().map(([title,sub,img],i)=>btn('train:'+i,`<img src="${img}.webp" alt=""><span class="info"><strong>${title}</strong><span class="label" data-min="5 min">${sub}${done(i)?' · Done':''}</span></span><span class="duration">${icon('clock')} 5 min</span><span class="circle">${icon(done(i)?'check':'play')}</span>`,'row '+(done(i)?'done':''))).join('')}
  ${n===-1?'<div class="tip center"><b>Lineup complete!</b>Tell someone one move you want to try next game.</div>':''}</div>`
 }
 function render(){
  $('header').innerHTML=btn('nav:Today',logo+'<span>Puck <em>Club</em></span>','brand')+`<nav>${['Today','Drills','Shots','Playbook','Progress'].map(n=>btn('nav:'+n,icon(n)+n,page===n?'active':'',page===n?'aria-current="page"':'')).join('')}</nav>`+btn('settings',icon('gear'),'icon','aria-label="Settings"')
- main.innerHTML=(!storageOK?'<p class="tip">Storage unavailable. Leave this tab open and export your log before closing.</p>':'')+({Today:today,Drills:drills,Shots:shots,Playbook:playbook,Progress:progress})[page]()
+ if(window.Academy) $('nav').insertAdjacentHTML('beforeend',btn('nav:Academy',icon('layers')+'Academy',page==='Academy'?'active':'',page==='Academy'?'aria-current="page"':''))
+ main.innerHTML=(!storageOK?'<p class="tip">Storage unavailable. Leave this tab open and export your log before closing.</p>':'')+({Today:today,Drills:drills,Shots:shots,Playbook:playbook,Progress:progress,Academy:()=>extra('hub')})[page]()
 }
 // Each set is five 45-second turns with a 15-second rest after each.
 const stations=['SuperDeker','Driveway','Shooting pad']
@@ -270,7 +272,7 @@ function station(k,j){
  place=k;series=j??circuits.findIndex(c=>c[0]===k)
  const [,title,gear,guide,moves]=circuits[series]
  const pending=db.pending?.i>=3?roundPlan(db.pending.i):null
- modal(stations[k],`<div class="chips">${circuits.map(([p,n],i)=>p===k?btn('series:'+i,n,'chip '+(series===i?'active':''),'aria-pressed="'+(series===i)+'"'):'').join('')}</div>
+ modal(stations[k],`${extra("station",k)}<div class="chips">${circuits.map(([p,n],i)=>p===k?btn('series:'+i,n,'chip '+(series===i?'active':''),'aria-pressed="'+(series===i)+'"'):'').join('')}</div>
  <span class="label">${gear}</span><p>${guide}</p>
  <div class="tip"><b>Check with a grown-up</b>${setup[k]} Warm up first. Stop if tired or sore.</div>
  ${pending?btn('returnRound','Resume '+pending.name,'secondary','style="margin-top:12px"'):''}
@@ -404,7 +406,7 @@ function rink(coords,end){
 }
 let which=0,frame=0
 function playbook(){
- return `<div class="section"><h2>Playbook</h2>${btn('quizStart','Play the quiz','primary')}</div><p>Follow the pink player. Watch the puck, then decide what you’d do.</p><br><div class="grid">${plays.map(([name,tag,tip,steps],i)=>btn('play:'+i,`${rink(steps[0].slice(0,8),steps[1])}<span class="label">${tag} · ${steps.length} steps</span><strong>${name}</strong><span class="sub">${tip}</span>`,'tile')).join('')}</div>`
+ return `<div class="section"><h2>Playbook</h2>${btn('quizStart','Play the quiz','primary')}</div>${extra("playLink")}<p>Follow the pink player. Watch the puck, then decide what you’d do.</p><br><div class="grid">${plays.map(([name,tag,tip,steps],i)=>btn('play:'+i,`${rink(steps[0].slice(0,8),steps[1])}<span class="label">${tag} · ${steps.length} steps</span><strong>${name}</strong><span class="sub">${tip}</span>`,'tile')).join('')}</div>`
 }
 function openPlay(i){
  which=i;activity=2
@@ -602,16 +604,16 @@ function familyGate(){
 function drills(){
  const options=['Videos','Favourites','All lessons']
  return `<div class="section"><h2>Drill library</h2>${btn('familyGate',icon('play')+' Family videos','textbtn')}</div>
- ${practiceLinks()}<div class="shelf"><input type="search" placeholder="Search drills or coaches" aria-label="Search drills or coaches" value="${esc(query)}" id="lookup">
+ ${practiceLinks()}${extra("drillsLinks")}<div class="shelf"><input type="search" placeholder="Search drills or coaches" aria-label="Search drills or coaches" value="${esc(query)}" id="lookup">
  ${options.map(m=>btn('shelf:'+m,m,'chip '+(m===mode?'active':''),`aria-pressed="${mode===m}"`)).join('')}</div>
  <div class="chips"><span id="latest" style="display:contents">${latestBtn()}</span>${categories.map(c=>btn('cat:'+c,c,'chip '+(c===skill?'active':''),`aria-pressed="${skill===c}"`)).join('')}</div>
- <div id="catalogue">${catalogue()}</div>`
+ ${extra("filters")}<div id="catalogue">${catalogue()}</div>`
 }
 function catalogue(){
  const term=query.toLowerCase().trim()
  activeShelf=clips.map((_,i)=>i).filter(i=>{
  const [coach,id,cat,title,cue,t]=clips[i]
- return (mode==='Latest'?weeklyDates.has(id):mode==='Videos'?available(id):mode==='Favourites'?db.favourites.includes(id):true)&&(skill==='All skills'||cat===skill)&&[coach,cat,title,cue,t].join(' ').toLowerCase().includes(term)
+ return (!window.Academy||window.Academy.match(i))&&(mode==='Latest'?weeklyDates.has(id):mode==='Videos'?available(id):mode==='Favourites'?db.favourites.includes(id):true)&&(skill==='All skills'||cat===skill)&&[coach,cat,title,cue,t].join(' ').toLowerCase().includes(term)
  }).sort((a,b)=>(weeklyDates.get(clips[b][1])||'').localeCompare(weeklyDates.get(clips[a][1])||'')||categories.indexOf(clips[a][2])-categories.indexOf(clips[b][2])||Number(clips[b][1]==='193789728')-Number(clips[a][1]==='193789728')||Number(available(clips[b][1]))-Number(available(clips[a][1])))
  const n=activeShelf.length
  return `<div class="section"><h3 aria-live="polite">${n} ${['Videos','Latest'].includes(mode)?'video':'lesson'}${n===1?'':'s'}</h3>${['SuperDeker','Dryland'].includes(skill)?btn('train:'+(skill==='Dryland'?1:0),'Guided routine','primary'):btn('nav:Shots','Shot practice '+icon('next'),'textbtn')}</div>
@@ -660,7 +662,7 @@ function clip(i){
  const info=id==='177725262'?btn('play:3',icon('play')+' Watch Break out wide','primary'):written.has(id)?'<p>Try the activity below with a grown-up. The original video is listed in the parent guide.</p>':yt&&!db.yt?'<p>This coach’s YouTube lesson is in the parent guide. You can do the drill here without a video.</p>':`<p>Watch with a grown-up. ${yt?'YouTube':'Vimeo'} may show other content and links.</p>${btn('video',icon('play')+' Watch together','primary')}`
  modal(title,`<span class="label">${cat} · ${coach}</span><h3 style="margin:12px 0">${cue}</h3><div id="player" class="panel">${i<5?puckDemo(i):""}${i<5&&!available(id)?"":info}</div><div class="tip"><b>Try it</b>${tryIt}</div>
  <small>Practise with a grown-up in a clear space. Use full gear and a coach on ice. Shoot only at a safe rink target. Stop if anything hurts.</small>
- <div class="actions">${btn('favourite',fav?'★ Saved':'☆ Save favourite')}${btn('cliplog','Log activity')}${cat==='Shooting'?btn('shotnav','Shot counter'):''}${['Dryland','SuperDeker'].includes(cat)?btn('train:'+(cat==='Dryland'?1:0),'Guided routine'):''}</div>`,true)
+ ${extra("tryClip",i)}<div class="actions">${btn('favourite',fav?'★ Saved':'☆ Save favourite')}${btn('cliplog','Log activity')}${cat==='Shooting'?btn('shotnav','Shot counter'):''}${['Dryland','SuperDeker'].includes(cat)?btn('train:'+(cat==='Dryland'?1:0),'Guided routine'):''}</div>`,true)
  if(i<5&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){$('#puckDemo').pauseAnimations();$('[data-action=demo]').textContent='Play demo'}
 }
 function watch(){
@@ -668,7 +670,7 @@ function watch(){
  if(!available(id))return
  const player=$('#player')
  if(!videoAccess){gate(player,`A grown-up can load the ${youtube(id)?'YouTube':'Vimeo'} player for this visit. The provider receives connection data and may show links or ads.`,'allow');return}
- player.innerHTML=videoFrame(clips[selectedClip])+`<small>If the player is unavailable, use the drill below. ${btn('hidevideo','Close video','secondary')}</small>`
+ window.Academy?.opened(selectedClip);player.innerHTML=videoFrame(clips[selectedClip])+`<small>If the player is unavailable, use the drill below. ${btn('hidevideo','Close video','secondary')}</small>`
 }
 let answer
 function gate(target,purpose,action){
@@ -678,7 +680,7 @@ function gate(target,purpose,action){
 }
 function checkGate(){if(+$('#gate').value===answer)return true;$('#error').textContent='Try again with a grown-up.';return false}
 function settings(){
- modal('Settings',`<p>Saved in this browser on this device. Your log does not sync to GitHub. Clearing site data can remove it.</p><div class="actions">${btn('sound','Chime & practice voice · '+(db.sounds?'On':'Off'))}${btn('download','Back up log')}${btn('import','Restore log')}</div>
+ modal('Settings',`${extra('profiles')}<p>Saved in this browser on this device. Your log does not sync to GitHub. Clearing site data can remove it.</p><div class="actions">${btn('sound','Chime & practice voice · '+(db.sounds?'On':'Off'))}${btn('download','Back up log')}${btn('import','Restore log')}</div>
  <details><summary>Practice plan for grown-ups</summary><p>Pick two days with a rest day between, like Tuesday and Saturday. Warm up together with 10 minutes of easy active play. Do the five-minute SuperDeker and dryland blocks as energy allows. Take water breaks and cool down with easy walking. Watch a play together and let your player explain it back.</p><p>On busy hockey days, just pick a play or rest. After two comfortable weeks, change the order of the footwork or let your player lead the mirror game. Keep effort light and movements controlled. No weights, max attempts or racing through reps.</p><p>Stay close, model each move and stop for pain or dizziness. Ask a qualified coach for help with technique.</p></details>
  <div class="panel"><h3>Parent guide</h3><p>Video access, coach links and training sources.</p>${btn('parent','Open parent guide')}${videoAccess?btn('lock','End video access'):''}</div><div id="extra"></div>`)
 }
@@ -688,6 +690,7 @@ function guide(){
  <details><summary>Preview the video library</summary><p>Load six Vimeo players at a time to check lessons together. The provider receives connection information. External links may appear.</p>${btn('preview:0','Preview videos')}</details>
  <details><summary>YouTube setup</summary><p>YouTube requires the site owner to <a href="https://support.google.com/policies/answer/9664901" target="_blank" rel="noopener noreferrer">designate this site as child-directed</a>, even for privacy-enhanced embeds. Verify the full site URL with Google Search Console and apply the tag for this site before enabling playback. Leave this off if unsure.</p>
  ${btn('youtube',db.yt?'Disable YouTube embeds':'I’ve tagged this site · Enable embeds')}</details>
+ <details><summary>Arctic Rush · family game</summary><p>Pick a team on the player card, then try the same colours in <a href="https://macchady-spec.github.io/arctic-rush/" target="_blank" rel="noopener noreferrer">Arctic Rush</a> together. Try one give and go. Come back to Coach’s corner to record what you noticed. No progress data is sent.</p></details>
  <details><summary>Coach links · adults only</summary><p>These links open the original video sites. Preview them away from the child’s screen.</p>${clips.map(([coach,id,cat,title])=>`<p>${cat} · <a target="_blank" rel="noopener noreferrer" href="${youtube(id)?'https://www.youtube.com/watch?v=':'https://vimeo.com/'}${videoId(id)}">${title} — ${coach}</a></p>`).join('')}</details>
  <details><summary>Training references</summary><p><a href="https://superdeker.com/pages/game-modes" target="_blank" rel="noopener noreferrer">SuperDeker game modes</a></p><p><a href="https://www.canadaballhockey.ca/en/page/about/equipment.html" target="_blank" rel="noopener noreferrer">Canadian Ball Hockey Association equipment</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://howtohockey.com/how-to-raise-the-puck-and-improve-your-accuracy/">Coach Jeremy · lifting the puck</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://portal.usahockey.com/cx/hockey-development-coordinator/coaching-development/8u_dryland_training-5.pdf">USA Hockey · wrist shot</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.hockeycanada.ca/en-ca/hockey-programs/players/essentials/age-divisions/under-11">Hockey Canada · U11 development</a></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.healthychildren.org/English/healthy-living/sports/Pages/Strength-Training.aspx">American Academy of Pediatrics · strength training</a></p><p>The short activities and diagrams are original practice suggestions. Follow your coach’s team rules.</p></details>`)
 }
@@ -734,17 +737,29 @@ function progress(){
  const cutoff=new Date();cutoff.setDate(cutoff.getDate()-Number(filter)+1)
  const list=db.entries.filter(e=>filter==='all'||e.date>=day(cutoff)).sort((a,b)=>b.date.localeCompare(a.date))
  const sd=list.filter(e=>e.type==='SuperDeker'),scores=sd.filter(e=>e.score!=='').map(e=>Number(e.score))
- return `<div class="section"><h2>My progress</h2>${logBtn}</div><div class="chips">${[['7','Last 7 days'],['30','Last 30 days'],['all','All time']].map(([k,label])=>btn('filter:'+k,label,'chip '+(filter===k?'active':''))).join('')}</div>
+ return `<div class="section"><h2>My progress</h2>${logBtn}</div>${extra("progressLinks")}<div class="chips">${[['7','Last 7 days'],['30','Last 30 days'],['all','All time']].map(([k,label])=>btn('filter:'+k,label,'chip '+(filter===k?'active':''))).join('')}</div>
  <div class="stats">${[[lengthText(sum(sd)),'SuperDeker'],[scores.length?Math.max(...scores):'–','Best round'],[lengthText(sum(list.filter(e=>['Dryland','Fitness'].includes(e.type)))),'Dryland & fitness'],[lengthText(sum(list)),'All activities']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>
  ${shotSummary(list)}${historyPanel(list)}${patches()}<div class="panel"><h3>Last 7 days · all activities</h3><div class="chart">${days.map(d=>`<span>${d.seconds?d.seconds<60?d.seconds+'s':Math.round(d.seconds/60)+'m':'–'}<i style="height:${105*d.seconds/max}px;${d.seconds?'':'background:#dbe2eb'}"></i>${d.name}</span>`).join('')}</div></div>
  <div class="section"><h3>Activity log · ${list.length}</h3>${btn('download','Back up log')}</div>
- ${list.map(e=>`<div class="entry"><div><b>${esc(e.title)}</b><small>${esc(e.date)} · ${esc(e.type)}${e.score!==''?' · Score '+esc(e.score):''}</small>${e.shots?`<p>${e.shots.length} shots · ${shotCounts(e.shots).lift} lifted · ${shotCounts(e.shots).hits} in window</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}</div><b style="margin-left:auto">${e.seconds?lengthText(e.seconds):''}</b>${e.shots?btn('delete:'+e.id,'Delete'):btn('edit:'+e.id,'Edit')}</div>`).join('')||'<p class="panel">Nothing logged in this period. Try a drill or add an activity you’ve already done.</p>'}
+ ${list.map(e=>`<div class="entry"><div><b>${esc(e.title)}</b><small>${esc(e.date)} · ${esc(e.type)}${e.score!==''?' · Score '+esc(e.score):''}</small>${e.shots?`<p>${e.shots.length} shots · ${shotCounts(e.shots).lift} lifted · ${shotCounts(e.shots).hits} in window</p>`:''}${e.note?`<p>${esc(e.note)}</p>`:''}</div><b style="margin-left:auto">${e.seconds?lengthText(e.seconds):''}</b>${e.shots||!e.seconds?btn('delete:'+e.id,'Delete'):btn('edit:'+e.id,'Edit')}</div>`).join('')||'<p class="panel">Nothing logged in this period. Try a drill or add an activity you’ve already done.</p>'}
  <small>Only saved in this browser. Use a backup to move your log to a new device.</small>`
 }
 function download(){
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify({puckClub:1,entries:db.entries},null,2)],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({puckClub:1,jersey:window.Academy?.jersey,entries:db.entries},null,2)],{type:'application/json'}))
  a.download='Puck-Club-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+}
+function importEntries(data){
+ if(data.puckClub!==1||!Array.isArray(data.entries))throw Error()
+ const ids=new Set(db.entries.map(e=>e.id)),add=[]
+ for(const v of data.entries){
+ const {id,type,title,note,score,date,seconds,shots,zones}=v
+ if(zones!==undefined&&(typeof zones!=='string'||typeof shots!=='string'||shots.length!==zones.length||!/^[0-8-]+$/.test(zones)||[...zones].some((z,i)=>z!=='-'&&zoneResult(z)!==shots[i])))throw Error()
+ if(shots!==undefined&&(type!=='Shooting'||typeof shots!=='string'||!/^[glt]+$/.test(shots)))throw Error()
+ if(![id,title,note,score,date].every(x=>typeof x==='string')||!/^[a-z0-9]{1,40}$/.test(id)||!types.includes(type)||!Number.isInteger(seconds)||seconds<0||seconds===0&&!shots&&title!=='Game reflection'&&!/^(Check · |Lift (?:[1-9]|10) · )/.test(title)||seconds>86400||title.length>70||note.length>130||!/^\d{0,4}$/.test(score)||!/^\d{4}-\d\d-\d\d$/.test(date)||day(new Date(date+'T12:00:00'))!==date||date>day())throw Error()
+ if(!ids.has(id)){ids.add(id);add.push({id,type,title,note,score,date,seconds,shots,zones})}
+ }
+ return add
 }
 function restore(){
  $('#extra').innerHTML='<label>Choose a Puck Club backup<input type="file" accept=".json,application/json"></label><small>Only new activities will be added. Existing entries stay as they are.</small><p id="result" role="alert"></p>'
@@ -755,14 +770,8 @@ function restore(){
  if(file.size>5000000)throw Error()
  const data=JSON.parse(await file.text())
  if(data.puckClub!==1||!Array.isArray(data.entries))throw Error()
- const ids=new Set(db.entries.map(e=>e.id)),add=[]
- for(const v of data.entries){
- const {id,type,title,note,score,date,seconds,shots,zones}=v
- if(zones!==undefined&&(typeof zones!=='string'||typeof shots!=='string'||shots.length!==zones.length||!/^[0-8-]+$/.test(zones)||[...zones].some((z,i)=>z!=='-'&&zoneResult(z)!==shots[i])))throw Error()
- if(shots!==undefined&&(type!=='Shooting'||typeof shots!=='string'||!/^[glt]+$/.test(shots)))throw Error()
- if(![id,title,note,score,date].every(x=>typeof x==='string')||!/^[a-z0-9]{1,40}$/.test(id)||!types.includes(type)||!Number.isInteger(seconds)||seconds<(shots?0:1)||seconds>86400||title.length>70||note.length>130||!/^\d{0,4}$/.test(score)||!/^\d{4}-\d\d-\d\d$/.test(date)||day(new Date(date+'T12:00:00'))!==date||date>day())throw Error()
- if(!ids.has(id)){ids.add(id);add.push({id,type,title,note,score,date,seconds,shots,zones})}
- }
+ if(data.jersey&&data.jersey!==window.Academy?.jersey){$('#result').textContent='Switch to the matching jersey first.';return}
+ const add=importEntries(data)
  db.entries.push(...add);persist();close();notice(add.length+' activities added')
  }catch{$('#result').textContent='Choose an unedited Puck Club backup under 5 MB.'}
  }
@@ -798,7 +807,7 @@ function stepPanel(){
 }
 function shots(){
  return `<div class="section"><h2>Lift it over the pad</h2>${btn('review','Review a clip','primary')}</div>
- <div class="shotLaunch">${btn('challenge',icon('Shots')+(shotString()?'Resume shot map':'Try 3 shots'),'primary')}${btn('shotnav','Quick counter')}${btn('station:2','Pad drills')}</div>
+ <div class="shotLaunch">${btn('challenge',icon('Shots')+(shotString()?'Resume shot map':'Try 3 shots'),'primary')}${extra("shotLinks")}${btn('shotnav','Quick counter')}${btn('station:2','Pad drills')}</div>
  <div class="shotguide"><div class="target"><svg viewBox="0 0 320 166" role="img" aria-label="A low pink target just above an imaginary goalie pad in an empty net">
  <defs><pattern id="net" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M0 12L12 0" stroke="#b6d4e5" fill="none"/></pattern></defs>
  <rect x="29" y="12" width="262" height="142" rx="7" fill="url(#net)"/><path d="M26 154V21Q26 10 37 10H283Q294 10 294 21V154" fill="none" stroke="#dd2651" stroke-width="8"/><path d="M6 153H314" stroke="#89bace" stroke-width="3"/>
@@ -852,6 +861,7 @@ function coachclip(id){const i=clips.findIndex(c=>c[1]===id);if(i>=0)clip(i)}
 
 let videoURL='',marks=[],captures=[]
 function releaseVideo(){
+ window.Academy?.clearVideo()
  if(videoURL)URL.revokeObjectURL(videoURL)
  videoURL='';captures=[];marks=[]
 }
@@ -871,10 +881,10 @@ function loadMovie(file){
  <input aria-label="Video position" type="range" id="seek" min="0" max="1" value="0" step=".001">
  <div class="transport">${btn('scrub:-1','−.03s')}${btn('movieplay','Play','primary')}${btn('scrub:1','+.03s')}<select aria-label="Playback speed" id="speed"><option value="0.25">¼ speed</option><option value="0.5">½ speed</option><option value="1">Normal</option></select></div>
  <small id="timecode"></small>
- <details open><summary>Check the height</summary><p>Pause when the puck reaches the net. Tap the top of the pretend pad on the video, then tap the bottom of the puck in the same frame. Only compare marks at the net.</p>
+ ${extra("aiUI")}<details open><summary>Check the height</summary><p>Pause when the puck reaches the net. Tap the top of the pretend pad on the video, then tap the bottom of the puck in the same frame. Only compare marks at the net.</p>
  <p id="markNote" role="status">Pause and tap the pad line first.</p>${btn('resetmarks','Clear marks')}</details>
  <details open><summary>Get a shooting tip</summary>
- <p>Watch the replay together. Pick what you see. Tips use your choices and marks. The app can’t see body movements on its own.</p>
+ <p>Watch the replay together. Pick what you see. Tips use your choices and marks. These manual checks work even without the pose tool.</p>
  ${[['What happened?','Not sure','Stayed flat','Lifted, below the line','Cleared the pad','Too high'],['Weight shift','Not sure','Stayed back','Moved forward'],['Blade at release','Not sure','Stayed closed','Opened a little','Big upward scoop'],['Balance at the finish','Not sure','Steady','Fell out of position']].map(([label,...opts],j)=>`<label>${label}<select id="obs${j}">${opts.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select></label>`).join('')}
  <div class="actions">${btn('tip','Give me a tip','primary')}</div><div id="advice" role="status"></div></details>
  <details open><summary>Make a three-frame review</summary><p>Pause at setup, release and finish. Save one picture for each moment. If you want feedback here, a grown-up can attach the sheet in ChatGPT. Only share what you’re comfortable sharing.</p>
@@ -887,7 +897,7 @@ function loadMovie(file){
  function updateTime(){seek.value=v.currentTime;$('#timecode').textContent=v.currentTime.toFixed(2)+'s / '+v.duration.toFixed(2)+'s'}
  v.ontimeupdate=updateTime
  v.onplay=()=>{clearMarks();$('[data-action=movieplay]').textContent='Pause'}
- v.onpause=()=>{$('[data-action=movieplay]').textContent='Play';updateTime()}
+ v.onpause=()=>{if(v!==$('#film'))return;$('[data-action=movieplay]').textContent='Play';updateTime()}
  seek.oninput=()=>{v.pause();clearMarks();v.currentTime=Number(seek.value)}
  $('#speed').onchange=e=>v.playbackRate=Number(e.target.value)
  v.onclick=e=>{
@@ -905,6 +915,7 @@ function loadMovie(file){
  $('#advice').innerHTML=''
  }
  $('#videoUI').onchange=e=>{if(e.target.id.startsWith('obs'))$('#advice').innerHTML=''}
+ window.Academy?.initAI()
  v.src=videoURL
 }
 function clearMarks(){
@@ -951,7 +962,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-action]');if(!el)return
  const [action,value]=el.dataset.action.split(':'),i=Number(value)
  const handlers={
- nav(){page=value;render();scrollTo(0,0)},
+ nav(){page=value;if(window.Academy)history.replaceState(null,'','#'+value.toLowerCase());render();scrollTo(0,0)},
  close,settings,download,import:restore,
  challenge,mapStart,zone(){markZone(zoneResult(value),value)},outside(){markZone(value)},mapUndo(){markZone('')},
  report(){page='Progress';filter='all';close();scrollTo(0,0)},quizStart,pick(){pick(i)},nextQuiz,sayQuiz,
@@ -980,7 +991,7 @@ document.addEventListener('click',e=>{
  read(){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(plays[which][3][frame].slice(8).join('. ')))},
  answer(){const p=plays[which];$('#feedback').textContent=i===p[6]?'You got it! '+p[2]:'Have another look. '+p[2];$('#feedback').className='tip';$('#feedback').scrollIntoView({block:'nearest'})},
  playlog(){log({type:'Playbook',title:plays[which][0]})},
- cat(){skill=value;render()},shelf(){mode=value;if(mode==='Latest'){query='';skill='All skills'}render()},clear(){mode='Videos';skill='All skills';query='';render()},
+ cat(){skill=value;render()},shelf(){mode=value;if(mode==='Latest'){query='';skill='All skills'}render()},clear(){window.Academy?.resetFilter();mode='Videos';skill='All skills';query='';render()},
  preview(){preview(i)},stage(){setStage(i)},coachclip(){coachclip(value)},strength,shotnav(){goShots();$('#counter').scrollIntoView()},showcounts(){page='Progress';render();scrollTo(0,0)},
  count(){addShot(value)},undo(){addShot('')},finishshots:finishShots,commitshots:commitShots,review,tip,resetmarks:clearMarks,freeze,unfreeze(){captures.pop();photoUI()},sheet,
  scrub(){scrub(i)},movieplay(){const v=$('#film');if(v.paused)v.play().catch(()=>{$('#movieErr').textContent='Could not play. Try an MP4.'});else v.pause()},clip(){clip(i)},video:watch,allow(){if(checkGate()){videoAccess=true;watch()}},
@@ -996,13 +1007,14 @@ document.addEventListener('click',e=>{
  handlers[action]?.()
 })
 window.addEventListener('hashchange',()=>{if(box.open)close();page=routePage();render();scrollTo(0,0)})
-function routePage(){return ({'#drills':'Drills','#shots':'Shots','#playbook':'Playbook','#progress':'Progress','#map':'Shots','#quiz':'Playbook'})[location.hash]||'Today'}
+function routePage(){return ({'#academy':'Academy','#drills':'Drills','#shots':'Shots','#playbook':'Playbook','#progress':'Progress','#map':'Shots','#quiz':'Playbook'})[location.hash]||'Today'}
 page=routePage()
 function openStationHash(){
  const number=['#superdeker','#driveway','#pad'].indexOf(location.hash)
  if(number>=0)station(number)
  if(location.hash==='#map')challenge()
  if(location.hash==='#quiz')quizStart()
+ window.Academy?.route()
 }
 window.addEventListener('hashchange',openStationHash)
 render()
